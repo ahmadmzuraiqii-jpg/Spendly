@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
   const isLoginRoute = request.nextUrl.pathname.startsWith("/login");
-  let user = null;
+  let userId: string | null = null;
 
   try {
     const { supabaseUrl, supabaseKey } = getSupabaseEnv();
@@ -14,18 +14,20 @@ export async function proxy(request: NextRequest) {
       );
     }
     const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    user = data?.user ?? null;
+    const { data, error } = await supabase.auth.getClaims();
+    if (!error) {
+      userId = data?.claims?.sub ?? null;
+    }
   } catch (err) {
     console.error("Proxy auth error:", err);
-    user = null;
+    userId = null;
   }
 
-  if (!user && !isLoginRoute) {
+  if (!userId && !isLoginRoute) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  if (user && isLoginRoute) {
+  if (userId && isLoginRoute) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

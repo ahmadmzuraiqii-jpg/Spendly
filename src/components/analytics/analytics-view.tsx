@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import type { Currency } from "@/db/types";
-import type { TransactionListItem } from "@/lib/supabase/queries";
 import { CategoryAnalysisCard } from "@/components/analytics/category-analysis";
 import { InsightsCard } from "@/components/analytics/insights";
 import { NetChart } from "@/components/analytics/net-chart";
@@ -12,6 +11,7 @@ import { SummaryCards } from "@/components/dashboard/summary-cards";
 import {
   analyzeCategories,
   buildInsights,
+  type AnalyticsRow,
 } from "@/lib/analytics";
 import {
   buildMonthBuckets,
@@ -22,7 +22,7 @@ import {
 } from "@/lib/dashboard";
 
 type AnalyticsViewProps = {
-  transactions: TransactionListItem[];
+  transactions: AnalyticsRow[];
   currency: Currency;
   /** Local "today" supplied by the server page (no `new Date()` here). */
   today: string;

@@ -18,13 +18,12 @@ export default async function EditCategoryPage({
   params: Promise<{ id: string }>;
 }) {
   await connection();
-  const { id: idRaw } = await params;
+  const [{ id: idRaw }, userId] = await Promise.all([params, getUserId()]);
   const id = Number(idRaw);
   if (!Number.isInteger(id) || id <= 0) {
     notFound();
   }
 
-  const userId = await getUserId();
   if (!userId) {
     redirect("/login");
   }

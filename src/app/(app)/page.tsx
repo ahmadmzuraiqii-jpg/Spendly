@@ -16,10 +16,12 @@ export default async function DashboardPage() {
   if (!userId) {
     redirect("/login");
   }
-  const transactions = await queries.listTransactions(userId);
-  const settings = await queries.getSettings(userId);
-  const templates = await queries.listTemplates(userId);
-  const categories = await queries.listCategories(userId);
+  const [transactions, settings, templates, categories] = await Promise.all([
+    queries.listTransactions(userId),
+    queries.getSettings(userId),
+    queries.listTemplates(userId),
+    queries.listCategoryOptions(userId),
+  ]);
   const today = todayLocalDateString();
 
   const description =

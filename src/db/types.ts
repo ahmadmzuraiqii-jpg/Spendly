@@ -11,8 +11,8 @@ export type CategoryRow = {
   color: string;
   icon: string;
   is_default: 0 | 1;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 };
 
 export type TransactionRow = {
@@ -23,8 +23,8 @@ export type TransactionRow = {
   description: string;
   merchant: string | null;
   transaction_date: string;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 };
 
 export type SettingsRow = {
@@ -44,5 +44,5 @@ export type TransactionTemplateRow = {
   category_id: number;
   description: string;
   merchant: string | null;
-  created_at: string;
+  created_at?: string;
 };

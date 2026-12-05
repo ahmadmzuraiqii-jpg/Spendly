@@ -25,14 +25,15 @@ export default async function NewTransactionPage({
     redirect("/login");
   }
 
-  const { type } = await searchParams;
+  const [{ type }, categories, settings] = await Promise.all([
+    searchParams,
+    queries.listCategoryOptions(userId),
+    queries.getSettings(userId),
+  ]);
   const requestedType = type ?? "";
   const initialType = isTransactionType(requestedType)
     ? requestedType
     : "expense";
-
-  const categories = await queries.listCategories(userId);
-  const settings = await queries.getSettings(userId);
 
   return (
     <div className="space-y-6">

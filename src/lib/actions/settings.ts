@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import * as queries from "@/lib/supabase/queries";
 import type { Currency, Theme } from "@/db/types";
-import { getUserId } from "@/lib/auth";
+import { getVerifiedUserId } from "@/lib/auth";
 import type { FormState } from "@/lib/form-types";
 
 const CURRENCIES: readonly Currency[] = ["JOD", "USD", "EUR", "GBP", "SAR"];
@@ -11,7 +11,7 @@ const THEMES: readonly Theme[] = ["light", "dark"];
 
 /** Re-verifies the session inside every mutating action (defense in depth). */
 async function requireUser(): Promise<{ formError: string } | string> {
-  const userId = await getUserId();
+  const userId = await getVerifiedUserId();
   if (userId) return userId;
   return { formError: "Your session expired — sign in again to continue." };
 }
@@ -118,7 +118,7 @@ export async function setThemeAction(theme: unknown): Promise<{
   ok: boolean;
 }> {
   // The header toggle can outlive a session (stale tab), so re-verify here.
-  const userId = await getUserId();
+  const userId = await getVerifiedUserId();
   if (!userId) {
     return { ok: false };
   }

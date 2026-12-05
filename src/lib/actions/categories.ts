@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as queries from "@/lib/supabase/queries";
-import { getUserId } from "@/lib/auth";
+import { getVerifiedUserId } from "@/lib/auth";
 import type { FormState } from "@/lib/form-types";
 import { parseCategoryForm } from "@/lib/validation";
 
 /** Re-verifies the session inside every mutating action (defense in depth). */
 async function requireUser(): Promise<{ formError: string } | string> {
-  const userId = await getUserId();
+  const userId = await getVerifiedUserId();
   if (userId) return userId;
   return { formError: "Your session expired — sign in again to continue." };
 }

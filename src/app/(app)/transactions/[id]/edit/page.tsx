@@ -31,13 +31,14 @@ export default async function EditTransactionPage({
     notFound();
   }
 
-  const transaction = await queries.getTransaction(userId, id);
+  const [transaction, categories, settings] = await Promise.all([
+    queries.getTransaction(userId, id),
+    queries.listCategoryOptions(userId),
+    queries.getSettings(userId),
+  ]);
   if (!transaction) {
     notFound();
   }
-
-  const categories = await queries.listCategories(userId);
-  const settings = await queries.getSettings(userId);
 
   return (
     <div className="space-y-6">
@@ -53,16 +54,18 @@ export default async function EditTransactionPage({
           <CardTitle>
             {transaction.type === "income" ? "Income entry" : "Expense entry"}
           </CardTitle>
-          <CardDescription>
-            Last updated{" "}
-            {new Date(transaction.updated_at).toLocaleString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-              hour: "numeric",
-              minute: "2-digit",
-            })}
-          </CardDescription>
+          {transaction.updated_at ? (
+            <CardDescription>
+              Last updated{" "}
+              {new Date(transaction.updated_at).toLocaleString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            </CardDescription>
+          ) : null}
         </CardHeader>
         <CardContent>
           <TransactionForm

@@ -12,12 +12,11 @@ export default async function SettingsPage() {
     redirect("/login");
   }
 
-  const settings = await queries.getSettings(userId);
-  const transactionCount = await queries.countTransactions(userId);
-  const categories = await queries.listCategories(userId);
-  const customCategoryCount = categories.filter(
-    (category) => category.is_default === 0,
-  ).length;
+  const [settings, transactionCount, customCategoryCount] = await Promise.all([
+    queries.getSettings(userId),
+    queries.countTransactions(userId),
+    queries.countCustomCategories(userId),
+  ]);
 
   return (
     <div className="space-y-6">

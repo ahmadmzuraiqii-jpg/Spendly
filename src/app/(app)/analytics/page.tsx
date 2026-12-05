@@ -12,8 +12,10 @@ export default async function AnalyticsPage() {
   if (!userId) {
     redirect("/login");
   }
-  const transactions = await queries.listTransactions(userId);
-  const settings = await queries.getSettings(userId);
+  const [transactions, settings] = await Promise.all([
+    queries.listTransactionsForAnalytics(userId),
+    queries.getSettings(userId),
+  ]);
   const today = todayLocalDateString();
 
   const description =

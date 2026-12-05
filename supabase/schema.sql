@@ -43,28 +43,38 @@ CREATE TABLE IF NOT EXISTS settings (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Create indexes for fast per-user reads
+CREATE INDEX IF NOT EXISTS idx_categories_user_id ON categories (user_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_user_date ON transactions (user_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_user_category ON transactions (user_id, category_id);
+CREATE INDEX IF NOT EXISTS idx_transaction_templates_user_id ON transaction_templates (user_id);
+
 -- Enable Row Level Security
 ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE transaction_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
 
--- Create policies
+-- Create policies (initplan-friendly `(select auth.uid())` avoids per-row re-evaluation)
+DROP POLICY IF EXISTS "Categories are personal" ON categories;
 CREATE POLICY "Categories are personal" ON categories
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
+DROP POLICY IF EXISTS "Transactions are personal" ON transactions;
 CREATE POLICY "Transactions are personal" ON transactions
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
+DROP POLICY IF EXISTS "Transaction templates are personal" ON transaction_templates;
 CREATE POLICY "Transaction templates are personal" ON transaction_templates
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
+DROP POLICY IF EXISTS "Settings are personal" ON settings;
 CREATE POLICY "Settings are personal" ON settings
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
 -- Create trigger for new users
 CREATE OR REPLACE FUNCTION public.on_auth_user_created()

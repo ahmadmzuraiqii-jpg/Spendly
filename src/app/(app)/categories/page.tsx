@@ -20,8 +20,10 @@ export default async function CategoriesPage({
     redirect("/login");
   }
 
-  const { saved } = await searchParams;
-  const categories = await queries.listCategories(userId);
+  const [{ saved }, categories] = await Promise.all([
+    searchParams,
+    queries.listCategories(userId),
+  ]);
   const expenseCategories = categories.filter(
     (category) => category.type === "expense",
   );

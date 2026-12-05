@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as queries from "@/lib/supabase/queries";
-import { getUserId } from "@/lib/auth";
+import { getVerifiedUserId } from "@/lib/auth";
 import type { FormState } from "@/lib/form-types";
 import { parseTransactionForm } from "@/lib/validation";
 
@@ -13,7 +13,7 @@ import { parseTransactionForm } from "@/lib/validation";
  * already gates the request path.
  */
 async function requireUser(): Promise<{ formError: string } | string> {
-  const userId = await getUserId();
+  const userId = await getVerifiedUserId();
   if (userId) return userId;
   return { formError: "Your session expired — sign in again to continue." };
 }
