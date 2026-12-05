@@ -10,7 +10,7 @@ export function DeleteCategoryButton({
   id,
   name,
 }: {
-  id: number;
+  id: string;
   name: string;
 }) {
   const [state, formAction, pending] = useActionState(

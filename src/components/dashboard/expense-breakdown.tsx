@@ -27,7 +27,7 @@ type TransactionRow = {
   transaction_date: string;
   type: "income" | "expense";
   amount_minor: number;
-  category_id: number;
+  category_id: string;
   category_name: string;
   category_color: string;
   category_icon: string;
@@ -93,7 +93,7 @@ export function ExpenseBreakdown({
     [transactions, window],
   );
 
-  function openCategory(categoryId: number) {
+  function openCategory(categoryId: string) {
     router.push(`/transactions?category=${categoryId}`);
   }
 
@@ -122,9 +122,9 @@ export function ExpenseBreakdown({
                     isAnimationActive={false}
                     onClick={(entry) => {
                       const categoryId = (
-                        entry as { categoryId?: number } | null
+                        entry as { categoryId?: string } | null
                       )?.categoryId;
-                      if (typeof categoryId === "number") {
+                      if (typeof categoryId === "string" && categoryId.length > 0) {
                         openCategory(categoryId);
                       }
                     }}

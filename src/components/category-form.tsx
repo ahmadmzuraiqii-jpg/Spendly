@@ -33,7 +33,7 @@ const PRESET_COLORS = [
 
 type CategoryFormProps = {
   type: CategoryType;
-  categoryId?: number;
+  categoryId?: string;
   initial?: { name: string; color: string; icon: string };
 };
 

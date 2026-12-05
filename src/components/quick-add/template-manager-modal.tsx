@@ -107,7 +107,7 @@ export function TemplateManagerModal({
   function selectType(nextType: TransactionType) {
     setType(nextType);
     const selected = categories.find(
-      (category) => String(category.id) === categoryId,
+      (category) => category.id === categoryId,
     );
     if (selected && selected.type !== nextType) {
       setCategoryId("");
@@ -271,13 +271,18 @@ export function TemplateManagerModal({
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="tpl-description">Description</Label>
+                <Label htmlFor="tpl-description">
+                  Description{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optional)
+                  </span>
+                </Label>
                 <Input
                   id="tpl-description"
                   name="description"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
-                  placeholder="Monthly Netflix plan"
+                  placeholder="Monthly Netflix plan (optional)"
                   maxLength={200}
                   autoComplete="off"
                   aria-invalid={
@@ -286,8 +291,8 @@ export function TemplateManagerModal({
                 />
                 <FieldError message={state.errors?.description} />
                 <p className="text-xs leading-5 text-muted-foreground">
-                  Every transaction logged from this template uses this
-                  description.
+                  Optional — every transaction logged from this template uses
+                  this description.
                 </p>
               </div>
 
@@ -364,7 +369,10 @@ export function TemplateManagerModal({
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         {template.type === "income" ? "Income" : "Expense"} ·{" "}
-                        {template.category_name} · {template.description}
+                        {template.category_name}
+                        {template.description
+                          ? ` · ${template.description}`
+                          : ""}
                       </p>
                     </div>
                     <span

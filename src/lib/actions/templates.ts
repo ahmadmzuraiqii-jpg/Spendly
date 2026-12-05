@@ -6,7 +6,24 @@ import { getVerifiedUserId } from "@/lib/auth";
 import type { FormState } from "@/lib/form-types";
 import { formatDisplayDate, todayLocalDateString } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { parseTemplateForm } from "@/lib/validation";
+import { isValidUuid, parseTemplateForm } from "@/lib/validation";
+
+type SupabaseErrorLike = {
+  code?: string;
+  message?: string;
+  details?: string | null;
+  hint?: string | null;
+};
+
+function logTemplateError(action: string, error: unknown): void {
+  const err = error as SupabaseErrorLike | null;
+  console.error(`[templates:${action}] failed`, {
+    code: err?.code,
+    message: err?.message ?? (error instanceof Error ? error.message : String(error)),
+    details: err?.details,
+    hint: err?.hint,
+  });
+}
 
 /** Re-verifies the session inside every mutating action (defense in depth). */
 async function requireUser(): Promise<string | { formError: string }> {
@@ -15,10 +32,11 @@ async function requireUser(): Promise<string | { formError: string }> {
   return { formError: "Your session expired — sign in again to continue." };
 }
 
-/** Accepts ids coming from hidden form fields or direct client calls. */
-function toId(value: unknown): number | null {
-  const id = typeof value === "number" ? value : Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
+/** Accepts UUID ids coming from hidden form fields or direct client calls. */
+function toId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return isValidUuid(trimmed) ? trimmed : null;
 }
 
 /**
@@ -61,7 +79,8 @@ export async function createTemplateAction(
 
   try {
     await queries.createTemplate(userId, parsed.value);
-  } catch {
+  } catch (error) {
+    logTemplateError("create", error);
     return {
       formError: "Could not save the template. Please try again.",
     };
@@ -97,7 +116,8 @@ export async function deleteTemplateAction(id: unknown): Promise<FormState> {
     if (!deleted) {
       return { formError: "This template no longer exists." };
     }
-  } catch {
+  } catch (error) {
+    logTemplateError("delete", error);
     return { formError: "Could not delete the template. Please try again." };
   }
 
@@ -133,7 +153,8 @@ export async function logTemplateAction(id: unknown): Promise<FormState> {
     if (!logged) {
       return { formError: "This template no longer exists." };
     }
-  } catch {
+  } catch (error) {
+    logTemplateError("log", error);
     return { formError: "Could not log the transaction. Please try again." };
   }
 
@@ -169,7 +190,8 @@ export async function logAllTemplatesAction(
   let logged = 0;
   try {
     logged = await queries.logAllTemplatesForDate(userId, today);
-  } catch {
+  } catch (error) {
+    logTemplateError("logAll", error);
     return { formError: "Could not log the transactions. Please try again." };
   }
 

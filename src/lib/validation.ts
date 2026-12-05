@@ -7,9 +7,9 @@ export type FieldErrors = Record<string, string>;
 export type TransactionFormValue = {
   amountMinor: number;
   type: TransactionType;
-  categoryId: number;
+  categoryId: string;
   date: string;
-  description: string;
+  description: string | null;
   merchant: string | null;
 };
 
@@ -24,8 +24,8 @@ export type TemplateFormValue = {
   name: string;
   amountMinor: number;
   type: TransactionType;
-  categoryId: number;
-  description: string;
+  categoryId: string;
+  description: string | null;
   merchant: string | null;
 };
 
@@ -57,6 +57,14 @@ export function isValidDateString(value: string): boolean {
   );
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** True for non-empty UUID strings (e.g., Supabase primary/foreign keys). */
+export function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(value.trim());
+}
+
 export function isTransactionType(value: string): value is TransactionType {
   return value === "income" || value === "expense";
 }
@@ -76,9 +84,8 @@ export function parseTransactionForm(
     errors.type = "Choose income or expense.";
   }
 
-  const categoryIdRaw = readString(formData, "category_id");
-  const categoryId = Number(categoryIdRaw);
-  if (categoryIdRaw === "" || !Number.isInteger(categoryId) || categoryId <= 0) {
+  const categoryId = readString(formData, "category_id").trim();
+  if (!isValidUuid(categoryId)) {
     errors.category_id = "Choose a category.";
   }
 
@@ -87,11 +94,14 @@ export function parseTransactionForm(
     errors.date = "Choose a valid date.";
   }
 
-  const description = readString(formData, "description").trim();
-  if (description.length < 1) {
-    errors.description = "Add a short description.";
-  } else if (description.length > 200) {
-    errors.description = "Keep the description under 200 characters.";
+  const descriptionRaw = readString(formData, "description").trim();
+  let description: string | null = null;
+  if (descriptionRaw.length > 0) {
+    if (descriptionRaw.length > 200) {
+      errors.description = "Keep the description under 200 characters.";
+    } else {
+      description = descriptionRaw;
+    }
   }
 
   const merchantRaw = readString(formData, "merchant").trim();
@@ -190,17 +200,19 @@ export function parseTemplateForm(
     errors.type = "Choose income or expense.";
   }
 
-  const categoryIdRaw = readString(formData, "category_id");
-  const categoryId = Number(categoryIdRaw);
-  if (categoryIdRaw === "" || !Number.isInteger(categoryId) || categoryId <= 0) {
+  const categoryId = readString(formData, "category_id").trim();
+  if (!isValidUuid(categoryId)) {
     errors.category_id = "Choose a category.";
   }
 
-  const description = readString(formData, "description").trim();
-  if (description.length < 1) {
-    errors.description = "Add a short description.";
-  } else if (description.length > 200) {
-    errors.description = "Keep the description under 200 characters.";
+  const descriptionRaw = readString(formData, "description").trim();
+  let description: string | null = null;
+  if (descriptionRaw.length > 0) {
+    if (descriptionRaw.length > 200) {
+      errors.description = "Keep the description under 200 characters.";
+    } else {
+      description = descriptionRaw;
+    }
   }
 
   const merchantRaw = readString(formData, "merchant").trim();

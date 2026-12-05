@@ -24,7 +24,7 @@ export type AnalyticsRow = {
   transaction_date: string;
   type: "income" | "expense";
   amount_minor: number;
-  category_id: number;
+  category_id: string;
   category_name: string;
   category_color: string;
   category_icon: string;

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { formatMinorForInput } from "@/lib/money";
 import { todayLocalDateString } from "@/lib/dates";
+import { isValidUuid } from "@/lib/validation";
 
 export default async function EditTransactionPage({
   params,
@@ -26,8 +27,8 @@ export default async function EditTransactionPage({
   }
 
   const { id: idRaw } = await params;
-  const id = Number(idRaw);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = idRaw.trim();
+  if (!isValidUuid(id)) {
     notFound();
   }
 
@@ -78,7 +79,7 @@ export default async function EditTransactionPage({
               type: transaction.type,
               categoryId: transaction.category_id,
               date: transaction.transaction_date,
-              description: transaction.description,
+              description: transaction.description ?? "",
               merchant: transaction.merchant ?? "",
             }}
           />

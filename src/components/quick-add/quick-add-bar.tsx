@@ -34,7 +34,7 @@ export function QuickAddBar({
 }: QuickAddBarProps) {
   const [banner, setBanner] = useState<FormState>({});
   const [logPending, startLogTransition] = useTransition();
-  const [pendingId, setPendingId] = useState<number | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const [managerOpen, setManagerOpen] = useState(false);
   const [logAllOpen, setLogAllOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);

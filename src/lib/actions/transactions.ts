@@ -5,7 +5,24 @@ import { redirect } from "next/navigation";
 import * as queries from "@/lib/supabase/queries";
 import { getVerifiedUserId } from "@/lib/auth";
 import type { FormState } from "@/lib/form-types";
-import { parseTransactionForm } from "@/lib/validation";
+import { isValidUuid, parseTransactionForm } from "@/lib/validation";
+
+type SupabaseErrorLike = {
+  code?: string;
+  message?: string;
+  details?: string | null;
+  hint?: string | null;
+};
+
+function logTransactionError(action: string, error: unknown): void {
+  const err = error as SupabaseErrorLike | null;
+  console.error(`[transactions:${action}] failed`, {
+    code: err?.code,
+    message: err?.message ?? (error instanceof Error ? error.message : String(error)),
+    details: err?.details,
+    hint: err?.hint,
+  });
+}
 
 /**
  * Defense in depth: server actions are POSTs that can be invoked directly,
@@ -20,7 +37,7 @@ async function requireUser(): Promise<{ formError: string } | string> {
 
 async function requireMatchingCategory(
   userId: string,
-  categoryId: number,
+  categoryId: string,
   type: "income" | "expense",
 ): Promise<FormState | null> {
   const category = await queries.getCategory(userId, categoryId);
@@ -40,10 +57,11 @@ async function requireMatchingCategory(
   return null;
 }
 
-function toFormId(formData: FormData): number | null {
+function toFormId(formData: FormData): string | null {
   const raw = formData.get("id");
-  const id = typeof raw === "string" ? Number(raw) : NaN;
-  return Number.isInteger(id) && id > 0 ? id : null;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return isValidUuid(trimmed) ? trimmed : null;
 }
 
 export async function createTransactionAction(
@@ -70,11 +88,13 @@ export async function createTransactionAction(
   try {
     const transactionId = await queries.createTransaction(userId, parsed.value);
     if (!transactionId) {
+      console.error("[transactions:create] insert returned no id");
       return {
         formError: "Could not save the transaction. Please try again.",
       };
     }
-  } catch {
+  } catch (error) {
+    logTransactionError("create", error);
     return {
       formError: "Could not save the transaction. Please try again.",
     };
@@ -122,7 +142,8 @@ export async function updateTransactionAction(
     if (!updated) {
       return { formError: "This transaction no longer exists." };
     }
-  } catch {
+  } catch (error) {
+    logTransactionError("update", error);
     return {
       formError: "Could not save your changes. Please try again.",
     };
@@ -149,7 +170,8 @@ export async function deleteTransactionAction(
     if (!deleted) {
       return { formError: "This transaction no longer exists." };
     }
-  } catch {
+  } catch (error) {
+    logTransactionError("delete", error);
     return { formError: "Could not delete the transaction. Please try again." };
   }
 

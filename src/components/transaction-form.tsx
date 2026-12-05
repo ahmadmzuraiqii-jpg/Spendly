@@ -17,10 +17,10 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 type InitialTransaction = {
-  id: number;
+  id: string;
   amount: string;
   type: TransactionType;
-  categoryId: number;
+  categoryId: string;
   date: string;
   description: string;
   merchant: string;
@@ -58,7 +58,7 @@ export function TransactionForm({
     initial?.type ?? initialType,
   );
   const [categoryId, setCategoryId] = useState(
-    initial ? String(initial.categoryId) : "",
+    initial?.categoryId ?? "",
   );
   const [date, setDate] = useState(initial?.date ?? today);
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -84,7 +84,7 @@ export function TransactionForm({
   function selectType(nextType: TransactionType) {
     setType(nextType);
     const selected = categories.find(
-      (category) => category.id === Number(categoryId),
+      (category) => category.id === categoryId,
     );
     if (selected && selected.type !== nextType) {
       setCategoryId("");
@@ -233,12 +233,17 @@ export function TransactionForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">Description</Label>
+        <Label htmlFor="description">
+          Description
+          <span className="font-normal text-muted-foreground"> (optional)</span>
+        </Label>
         <Input
           id="description"
           name="description"
           placeholder={
-            type === "income" ? "e.g. Monthly salary" : "e.g. Groceries"
+            type === "income"
+              ? "e.g. Monthly salary (optional)"
+              : "e.g. Groceries (optional)"
           }
           maxLength={200}
           autoComplete="off"

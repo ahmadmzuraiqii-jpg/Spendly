@@ -44,7 +44,7 @@ export type Summary = {
 };
 
 export type ExpenseSlice = {
-  categoryId: number;
+  categoryId: string;
   name: string;
   color: string;
   icon: string;
@@ -406,7 +406,7 @@ export function buildYearBuckets(
 /* ------------------------------------------------------------------ */
 
 type ExpenseRow = DatedAmount & {
-  category_id: number;
+  category_id: string;
   category_name: string;
   category_color: string;
   category_icon: string;
@@ -418,7 +418,7 @@ export function buildExpenseBreakdown(
   window: Pick<DateWindow, "start" | "end">,
 ): { totalMinor: number; slices: ExpenseSlice[] } {
   const byCategory = new Map<
-    number,
+    string,
     { name: string; color: string; icon: string; amountMinor: number }
   >();
   let totalMinor = 0;
@@ -459,14 +459,15 @@ export function buildExpenseBreakdown(
 /* ------------------------------------------------------------------ */
 
 /** The latest `limit` transactions, defensively sorted newest first. */
-export function recentTransactions<T extends DatedAmount & { id: number }>(
+export function recentTransactions<T extends DatedAmount & { id: string }>(
   transactions: readonly T[],
   limit = 10,
 ): T[] {
   return [...transactions]
     .sort(
       (a, b) =>
-        b.transaction_date.localeCompare(a.transaction_date) || b.id - a.id,
+        b.transaction_date.localeCompare(a.transaction_date) ||
+        b.id.localeCompare(a.id),
     )
     .slice(0, limit);
 }

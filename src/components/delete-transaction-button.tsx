@@ -10,7 +10,7 @@ export function DeleteTransactionButton({
   id,
   description,
 }: {
-  id: number;
+  id: string;
   description: string;
 }) {
   const [state, formAction, pending] = useActionState(

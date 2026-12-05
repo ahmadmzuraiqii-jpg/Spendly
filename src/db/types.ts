@@ -5,7 +5,7 @@ export type Currency = "JOD" | "USD" | "EUR" | "GBP" | "SAR";
 export type Theme = "light" | "dark";
 
 export type CategoryRow = {
-  id: number;
+  id: string;
   name: string;
   type: CategoryType;
   color: string;
@@ -16,11 +16,11 @@ export type CategoryRow = {
 };
 
 export type TransactionRow = {
-  id: number;
+  id: string;
   amount_minor: number;
   type: TransactionType;
-  category_id: number;
-  description: string;
+  category_id: string;
+  description: string | null;
   merchant: string | null;
   transaction_date: string;
   created_at?: string;
@@ -37,12 +37,12 @@ export type SettingsRow = {
 };
 
 export type TransactionTemplateRow = {
-  id: number;
+  id: string;
   name: string;
   amount_minor: number;
   type: TransactionType;
-  category_id: number;
-  description: string;
+  category_id: string;
+  description: string | null;
   merchant: string | null;
   created_at?: string;
 };

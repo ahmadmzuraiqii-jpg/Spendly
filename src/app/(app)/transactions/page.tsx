@@ -5,6 +5,7 @@ import { ArrowDownRight, ArrowUpRight, Plus, Tags } from "lucide-react";
 import type { CategoryRow } from "@/db/types";
 import * as queries from "@/lib/supabase/queries";
 import { getUserId } from "@/lib/auth";
+import { isValidUuid } from "@/lib/validation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -43,16 +44,14 @@ export default async function TransactionsPage({
   // Minimal category drill-down used by the dashboard's expense breakdown.
   let activeCategory: CategoryRow | undefined;
   let transactions = allTransactions;
-  if (category) {
-    const categoryId = Number(category);
-    if (Number.isInteger(categoryId) && categoryId > 0) {
-      const found = categories.find((item) => item.id === categoryId);
-      if (found) {
-        activeCategory = found;
-        transactions = allTransactions.filter(
-          (transaction) => transaction.category_id === found.id,
-        );
-      }
+  if (category && isValidUuid(category)) {
+    const categoryId = category.trim();
+    const found = categories.find((item) => item.id === categoryId);
+    if (found) {
+      activeCategory = found;
+      transactions = allTransactions.filter(
+        (transaction) => transaction.category_id === found.id,
+      );
     }
   }
 

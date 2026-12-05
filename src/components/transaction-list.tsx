@@ -81,11 +81,21 @@ function Amount({
   );
 }
 
+function getTransactionTitle(transaction: TransactionListItem): string {
+  return (
+    transaction.description?.trim() ||
+    transaction.merchant?.trim() ||
+    transaction.category_name ||
+    "Untitled transaction"
+  );
+}
+
 function EditLink({ transaction }: { transaction: TransactionListItem }) {
+  const title = getTransactionTitle(transaction);
   return (
     <Link
       href={`/transactions/${transaction.id}/edit`}
-      aria-label={`Edit ${transaction.description}`}
+      aria-label={`Edit ${title}`}
       title="Edit"
       className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
@@ -133,100 +143,112 @@ export function TransactionList({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {items.map((transaction) => (
-              <tr
-                key={transaction.id}
-                className="transition-colors hover:bg-muted/40"
-              >
-                <td className="max-w-[16rem] px-4 py-3.5">
-                  <p className="truncate font-medium text-foreground">
-                    {transaction.description}
-                  </p>
-                  {transaction.merchant ? (
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {transaction.merchant}
+            {items.map((transaction) => {
+              const title = getTransactionTitle(transaction);
+              const showMerchantSubline =
+                Boolean(transaction.description?.trim()) &&
+                Boolean(transaction.merchant?.trim());
+              return (
+                <tr
+                  key={transaction.id}
+                  className="transition-colors hover:bg-muted/40"
+                >
+                  <td className="max-w-[16rem] px-4 py-3.5">
+                    <p className="truncate font-medium text-foreground">
+                      {title}
                     </p>
-                  ) : null}
-                </td>
-                <td className="px-4 py-3.5">
-                  <CategoryChip
-                    name={transaction.category_name}
-                    color={transaction.category_color}
-                    icon={transaction.category_icon}
-                  />
-                </td>
-                <td className="whitespace-nowrap px-4 py-3.5 text-sm text-muted-foreground">
-                  {formatDisplayDate(transaction.transaction_date)}
-                </td>
-                <td className="px-4 py-3.5">
-                  <TypeBadge type={transaction.type} />
-                </td>
-                <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold">
-                  <Amount transaction={transaction} currency={currency} />
-                </td>
-                <td className="px-4 py-3.5">
-                  <div className="flex items-center justify-end gap-1">
-                    <EditLink transaction={transaction} />
-                    <DeleteTransactionButton
-                      id={transaction.id}
-                      description={transaction.description}
+                    {showMerchantSubline ? (
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {transaction.merchant}
+                      </p>
+                    ) : null}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <CategoryChip
+                      name={transaction.category_name}
+                      color={transaction.category_color}
+                      icon={transaction.category_icon}
                     />
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 text-sm text-muted-foreground">
+                    {formatDisplayDate(transaction.transaction_date)}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <TypeBadge type={transaction.type} />
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold">
+                    <Amount transaction={transaction} currency={currency} />
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex items-center justify-end gap-1">
+                      <EditLink transaction={transaction} />
+                      <DeleteTransactionButton
+                        id={transaction.id}
+                        description={title}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
       {/* Mobile: stacked cards */}
       <div className="space-y-3 sm:hidden">
-        {items.map((transaction) => (
-          <div
-            key={transaction.id}
-            className="rounded-xl border border-border bg-card p-4 shadow-card"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">
-                  {transaction.description}
-                </p>
-                {transaction.merchant ? (
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {transaction.merchant}
+        {items.map((transaction) => {
+          const title = getTransactionTitle(transaction);
+          const showMerchantSubline =
+            Boolean(transaction.description?.trim()) &&
+            Boolean(transaction.merchant?.trim());
+          return (
+            <div
+              key={transaction.id}
+              className="rounded-xl border border-border bg-card p-4 shadow-card"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {title}
                   </p>
-                ) : null}
-              </div>
-              <Amount
-                transaction={transaction}
-                currency={currency}
-                className="shrink-0 text-sm font-semibold"
-              />
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <CategoryChip
-                name={transaction.category_name}
-                color={transaction.category_color}
-                icon={transaction.category_icon}
-              />
-              <TypeBadge type={transaction.type} />
-            </div>
-
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-              <span className="text-xs text-muted-foreground">
-                {formatDisplayDate(transaction.transaction_date)}
-              </span>
-              <div className="flex items-center gap-1">
-                <EditLink transaction={transaction} />
-                <DeleteTransactionButton
-                  id={transaction.id}
-                  description={transaction.description}
+                  {showMerchantSubline ? (
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {transaction.merchant}
+                    </p>
+                  ) : null}
+                </div>
+                <Amount
+                  transaction={transaction}
+                  currency={currency}
+                  className="shrink-0 text-sm font-semibold"
                 />
               </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <CategoryChip
+                  name={transaction.category_name}
+                  color={transaction.category_color}
+                  icon={transaction.category_icon}
+                />
+                <TypeBadge type={transaction.type} />
+              </div>
+
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
+                <span className="text-xs text-muted-foreground">
+                  {formatDisplayDate(transaction.transaction_date)}
+                </span>
+                <div className="flex items-center gap-1">
+                  <EditLink transaction={transaction} />
+                  <DeleteTransactionButton
+                    id={transaction.id}
+                    description={title}
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </>
   );

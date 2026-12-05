@@ -4,6 +4,7 @@ import * as queries from "@/lib/supabase/queries";
 import { getUserId } from "@/lib/auth";
 import { CategoryForm } from "@/components/category-form";
 import { PageHeader } from "@/components/page-header";
+import { isValidUuid } from "@/lib/validation";
 import {
   Card,
   CardContent,
@@ -19,8 +20,8 @@ export default async function EditCategoryPage({
 }) {
   await connection();
   const [{ id: idRaw }, userId] = await Promise.all([params, getUserId()]);
-  const id = Number(idRaw);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = idRaw.trim();
+  if (!isValidUuid(id)) {
     notFound();
   }
 

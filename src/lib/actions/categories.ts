@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import * as queries from "@/lib/supabase/queries";
 import { getVerifiedUserId } from "@/lib/auth";
 import type { FormState } from "@/lib/form-types";
-import { parseCategoryForm } from "@/lib/validation";
+import { isValidUuid, parseCategoryForm } from "@/lib/validation";
 
 /** Re-verifies the session inside every mutating action (defense in depth). */
 async function requireUser(): Promise<{ formError: string } | string> {
@@ -14,10 +14,11 @@ async function requireUser(): Promise<{ formError: string } | string> {
   return { formError: "Your session expired — sign in again to continue." };
 }
 
-function toFormId(formData: FormData): number | null {
+function toFormId(formData: FormData): string | null {
   const raw = formData.get("id");
-  const id = typeof raw === "string" ? Number(raw) : NaN;
-  return Number.isInteger(id) && id > 0 ? id : null;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return isValidUuid(trimmed) ? trimmed : null;
 }
 
 type SupabaseErrorLike = {

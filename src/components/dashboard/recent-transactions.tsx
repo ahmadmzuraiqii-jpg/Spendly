@@ -37,7 +37,10 @@ function RecentRow({
 
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">
-          {transaction.description}
+          {transaction.description?.trim() ||
+            transaction.merchant?.trim() ||
+            transaction.category_name ||
+            "Untitled transaction"}
         </p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
           {transaction.category_name} ·{" "}
