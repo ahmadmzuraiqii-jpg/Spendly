@@ -20,8 +20,29 @@ function toFormId(formData: FormData): number | null {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-function isUniqueConstraint(error: any): boolean {
-  return error?.code === "23505";
+type SupabaseErrorLike = {
+  code?: string;
+  message?: string;
+  details?: string | null;
+  hint?: string | null;
+};
+
+function logCategoryError(action: string, error: unknown): void {
+  const err = error as SupabaseErrorLike | null;
+  console.error(`[categories:${action}] failed`, {
+    code: err?.code,
+    message: err?.message ?? (error instanceof Error ? error.message : String(error)),
+    details: err?.details,
+    hint: err?.hint,
+  });
+}
+
+function isUniqueConstraint(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as SupabaseErrorLike).code === "23505"
+  );
 }
 
 export async function createCategoryAction(
@@ -39,6 +60,7 @@ export async function createCategoryAction(
   try {
     const categoryId = await queries.createCategory(userId, parsed.value);
     if (!categoryId) {
+      console.error("[categories:create] insert returned no id");
       return { formError: "Could not create the category. Please try again." };
     }
   } catch (error) {
@@ -49,6 +71,7 @@ export async function createCategoryAction(
         },
       };
     }
+    logCategoryError("create", error);
     return { formError: "Could not create the category. Please try again." };
   }
 
@@ -95,6 +118,7 @@ export async function updateCategoryAction(
         },
       };
     }
+    logCategoryError("update", error);
     return { formError: "Could not save your changes. Please try again." };
   }
 
@@ -131,7 +155,8 @@ export async function deleteCategoryAction(
     if (!result.ok) {
       return { formError: "This category no longer exists." };
     }
-  } catch {
+  } catch (error) {
+    logCategoryError("delete", error);
     return { formError: "Could not delete the category. Please try again." };
   }
 

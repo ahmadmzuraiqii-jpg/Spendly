@@ -296,15 +296,20 @@ export async function createCategory(
   const { data, error } = await supabase
     .from("categories")
     .insert({
-      ...input,
+      name: input.name,
+      type: input.type,
+      color: input.color,
+      icon: input.icon,
       user_id: userId,
       is_default: false,
     })
     .select("id")
     .single();
 
-  if (error || !data) return null;
-  return data.id;
+  if (error) {
+    throw error;
+  }
+  return data?.id ?? null;
 }
 
 export async function updateCategory(
@@ -315,11 +320,18 @@ export async function updateCategory(
   const supabase = await createClient();
   const { error } = await supabase
     .from("categories")
-    .update(input)
+    .update({
+      name: input.name,
+      color: input.color,
+      icon: input.icon,
+    })
     .eq("user_id", userId)
     .eq("id", id);
 
-  return !error;
+  if (error) {
+    throw error;
+  }
+  return true;
 }
 
 export async function deleteCategory(
@@ -338,7 +350,10 @@ export async function deleteCategory(
     .eq("user_id", userId)
     .eq("id", id);
 
-  return { ok: !error };
+  if (error) {
+    throw error;
+  }
+  return { ok: true };
 }
 
 export async function countTransactionsInCategory(

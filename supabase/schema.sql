@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS categories (
   name TEXT NOT NULL,
   type TEXT CHECK (type IN ('income', 'expense')) NOT NULL,
   color TEXT,
+  icon TEXT NOT NULL DEFAULT 'circle-ellipsis',
   is_default BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -88,13 +89,13 @@ BEGIN
   VALUES (NEW.id, 'JOD', 'dark');
 
   -- Insert default categories
-  INSERT INTO public.categories (user_id, name, type, color, is_default)
+  INSERT INTO public.categories (user_id, name, type, color, icon, is_default)
   VALUES
-    (NEW.id, 'Salary', 'income', '#3F9D6B', TRUE),
-    (NEW.id, 'Freelance', 'income', '#2A9D8F', TRUE),
-    (NEW.id, 'Food', 'expense', '#E07A5F', TRUE),
-    (NEW.id, 'Transport', 'expense', '#4C7DF0', TRUE),
-    (NEW.id, 'Utilities', 'expense', '#E39B2E', TRUE);
+    (NEW.id, 'Salary', 'income', '#3F9D6B', 'banknote', TRUE),
+    (NEW.id, 'Freelance', 'income', '#2A9D8F', 'laptop', TRUE),
+    (NEW.id, 'Food', 'expense', '#E07A5F', 'utensils', TRUE),
+    (NEW.id, 'Transport', 'expense', '#4C7DF0', 'car', TRUE),
+    (NEW.id, 'Utilities', 'expense', '#E39B2E', 'receipt-text', TRUE);
 
   RETURN NEW;
 END;
