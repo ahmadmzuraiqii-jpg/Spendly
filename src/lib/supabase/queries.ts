@@ -11,6 +11,10 @@ import type {
   CategoryRow,
   TransactionRow,
   TransactionTemplateRow,
+  DebtDirection,
+  DebtStatus,
+  DebtRow,
+  SavingsGoalRow,
 } from "@/db/types";
 
 export type CategoryWithCount = CategoryRow & { transaction_count: number };
@@ -61,6 +65,10 @@ const TRANSACTION_COLUMNS =
   "id, amount_minor, type, category_id, description, merchant, date";
 const TEMPLATE_COLUMNS =
   "id, name, amount_minor, type, category_id, description, merchant";
+const DEBT_COLUMNS =
+  "id, direction, person_name, amount_minor, note, transaction_id, status, settled_at, created_at";
+const SAVINGS_GOAL_COLUMNS =
+  "id, name, target_amount_minor, current_amount_minor, color, created_at";
 
 function mapCategoryRow(row: {
   id: string;
@@ -697,4 +705,395 @@ export async function logAllTemplatesForDate(
     throw insertError;
   }
   return templates.length;
+}
+
+/* ------------------------------------------------------------------ */
+/* Two-Way Debts                                                       */
+/* ------------------------------------------------------------------ */
+
+export type DebtsSummary = {
+  owedToMeMinor: number;
+  iOweMinor: number;
+  openOwedToMeCount: number;
+  openIOweCount: number;
+};
+
+function mapDebtRow(row: {
+  id: string;
+  direction: DebtDirection;
+  person_name: string;
+  amount_minor: number | string;
+  note: string | null;
+  transaction_id: string | null;
+  status: DebtStatus;
+  settled_at: string | null;
+  created_at: string;
+}): DebtRow {
+  return {
+    id: row.id,
+    direction: row.direction,
+    person_name: row.person_name,
+    amount_minor: Number(row.amount_minor),
+    note: row.note ?? null,
+    transaction_id: row.transaction_id ?? null,
+    status: row.status,
+    settled_at: row.settled_at ?? null,
+    created_at: row.created_at,
+  };
+}
+
+export async function listDebts(userId: string): Promise<DebtRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("debts")
+    .select(DEBT_COLUMNS)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error || !data) return [];
+  return data.map((row) => mapDebtRow(row));
+}
+
+export async function getDebtsSummary(userId: string): Promise<DebtsSummary> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("debts")
+    .select("direction, amount_minor")
+    .eq("user_id", userId)
+    .eq("status", "open");
+
+  if (error || !data) {
+    return {
+      owedToMeMinor: 0,
+      iOweMinor: 0,
+      openOwedToMeCount: 0,
+      openIOweCount: 0,
+    };
+  }
+
+  let owedToMeMinor = 0;
+  let iOweMinor = 0;
+  let openOwedToMeCount = 0;
+  let openIOweCount = 0;
+
+  for (const row of data) {
+    const amount = Number(row.amount_minor) || 0;
+    if (row.direction === "owed_to_me") {
+      owedToMeMinor += amount;
+      openOwedToMeCount += 1;
+    } else if (row.direction === "i_owe") {
+      iOweMinor += amount;
+      openIOweCount += 1;
+    }
+  }
+
+  return {
+    owedToMeMinor,
+    iOweMinor,
+    openOwedToMeCount,
+    openIOweCount,
+  };
+}
+
+export async function createDebt(
+  userId: string,
+  input: {
+    direction: DebtDirection;
+    personName: string;
+    amountMinor: number;
+    note: string | null;
+    transactionId?: string | null;
+  },
+): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("debts")
+    .insert({
+      user_id: userId,
+      direction: input.direction,
+      person_name: input.personName,
+      amount_minor: input.amountMinor,
+      note: input.note,
+      transaction_id: input.transactionId ?? null,
+      status: "open",
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+  return data?.id ?? null;
+}
+
+export async function settleDebt(userId: string, id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("debts")
+    .update({
+      status: "settled",
+      settled_at: new Date().toISOString(),
+    })
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+  return Boolean(data?.id);
+}
+
+export async function reopenDebt(userId: string, id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("debts")
+    .update({
+      status: "open",
+      settled_at: null,
+    })
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+  return Boolean(data?.id);
+}
+
+export async function deleteDebt(userId: string, id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("debts")
+    .delete()
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+  return Boolean(data?.id);
+}
+
+/* ------------------------------------------------------------------ */
+/* Savings Goals                                                       */
+/* ------------------------------------------------------------------ */
+
+export type SavingsSummary = {
+  totalSavedMinor: number;
+  totalTargetMinor: number;
+  goalCount: number;
+};
+
+function mapSavingsGoalRow(row: {
+  id: string;
+  name: string;
+  target_amount_minor: number | string;
+  current_amount_minor: number | string;
+  color: string | null;
+  created_at: string;
+}): SavingsGoalRow {
+  return {
+    id: row.id,
+    name: row.name,
+    target_amount_minor: Number(row.target_amount_minor),
+    current_amount_minor: Number(row.current_amount_minor),
+    color: row.color ?? null,
+    created_at: row.created_at,
+  };
+}
+
+export async function listSavingsGoals(
+  userId: string,
+): Promise<SavingsGoalRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("savings_goals")
+    .select(SAVINGS_GOAL_COLUMNS)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error || !data) return [];
+  return data.map((row) => mapSavingsGoalRow(row));
+}
+
+export async function getSavingsSummary(
+  userId: string,
+): Promise<SavingsSummary> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("savings_goals")
+    .select("current_amount_minor, target_amount_minor")
+    .eq("user_id", userId);
+
+  if (error || !data) {
+    return {
+      totalSavedMinor: 0,
+      totalTargetMinor: 0,
+      goalCount: 0,
+    };
+  }
+
+  let totalSavedMinor = 0;
+  let totalTargetMinor = 0;
+
+  for (const row of data) {
+    totalSavedMinor += Number(row.current_amount_minor) || 0;
+    totalTargetMinor += Number(row.target_amount_minor) || 0;
+  }
+
+  return {
+    totalSavedMinor,
+    totalTargetMinor,
+    goalCount: data.length,
+  };
+}
+
+export async function getSavingsGoal(
+  userId: string,
+  id: string,
+): Promise<SavingsGoalRow | undefined> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("savings_goals")
+    .select(SAVINGS_GOAL_COLUMNS)
+    .eq("user_id", userId)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error || !data) return undefined;
+  return mapSavingsGoalRow(data);
+}
+
+export async function createSavingsGoal(
+  userId: string,
+  input: {
+    name: string;
+    targetAmountMinor: number;
+    currentAmountMinor: number;
+    color: string | null;
+  },
+): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("savings_goals")
+    .insert({
+      user_id: userId,
+      name: input.name,
+      target_amount_minor: input.targetAmountMinor,
+      current_amount_minor: input.currentAmountMinor,
+      color: input.color,
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+  return data?.id ?? null;
+}
+
+export async function updateSavingsGoal(
+  userId: string,
+  id: string,
+  input: {
+    name: string;
+    targetAmountMinor: number;
+    color: string | null;
+  },
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("savings_goals")
+    .update({
+      name: input.name,
+      target_amount_minor: input.targetAmountMinor,
+      color: input.color,
+    })
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+  return Boolean(data?.id);
+}
+
+export type AdjustSavingsGoalResult =
+  | { ok: true; currentAmountMinor: number }
+  | {
+      ok: false;
+      reason: "not_found" | "insufficient_funds" | "overflow" | "conflict";
+      currentAmountMinor?: number;
+    };
+
+export async function adjustSavingsGoalAmount(
+  userId: string,
+  id: string,
+  deltaMinor: number,
+): Promise<AdjustSavingsGoalResult> {
+  const goal = await getSavingsGoal(userId, id);
+  if (!goal) {
+    return { ok: false, reason: "not_found" };
+  }
+
+  const next = goal.current_amount_minor + deltaMinor;
+  if (next < 0) {
+    return {
+      ok: false,
+      reason: "insufficient_funds",
+      currentAmountMinor: goal.current_amount_minor,
+    };
+  }
+  if (!Number.isSafeInteger(next)) {
+    return { ok: false, reason: "overflow" };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("savings_goals")
+    .update({ current_amount_minor: next })
+    .eq("user_id", userId)
+    .eq("id", id)
+    .eq("current_amount_minor", goal.current_amount_minor)
+    .select("current_amount_minor")
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+  if (!data) {
+    return { ok: false, reason: "conflict" };
+  }
+
+  return {
+    ok: true,
+    currentAmountMinor: Number(data.current_amount_minor),
+  };
+}
+
+export async function deleteSavingsGoal(
+  userId: string,
+  id: string,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("savings_goals")
+    .delete()
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+  return Boolean(data?.id);
 }

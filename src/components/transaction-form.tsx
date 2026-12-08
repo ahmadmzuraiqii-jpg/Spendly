@@ -63,6 +63,10 @@ export function TransactionForm({
   const [date, setDate] = useState(initial?.date ?? today);
   const [description, setDescription] = useState(initial?.description ?? "");
   const [merchant, setMerchant] = useState(initial?.merchant ?? "");
+  const [someoneOwesMe, setSomeoneOwesMe] = useState(false);
+  const [debtPersonName, setDebtPersonName] = useState("");
+  const [debtAmount, setDebtAmount] = useState("");
+  const [debtAmountTouched, setDebtAmountTouched] = useState(false);
 
   const [state, formAction, pending] = useActionState(
     isEdit ? updateTransactionAction : createTransactionAction,
@@ -79,10 +83,17 @@ export function TransactionForm({
     setAmount("");
     setDescription("");
     setMerchant("");
+    setSomeoneOwesMe(false);
+    setDebtPersonName("");
+    setDebtAmount("");
+    setDebtAmountTouched(false);
   }
 
   function selectType(nextType: TransactionType) {
     setType(nextType);
+    if (nextType !== "expense") {
+      setSomeoneOwesMe(false);
+    }
     const selected = categories.find(
       (category) => category.id === categoryId,
     );
@@ -111,14 +122,22 @@ export function TransactionForm({
       {state.formError ? <Alert variant="error">{state.formError}</Alert> : null}
       {state.success ? (
         <Alert variant="success">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {state.success}
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{state.success}</span>
             <Link
               href="/transactions"
               className="font-medium underline underline-offset-2"
             >
               View all transactions
             </Link>
+            {state.success.toLowerCase().includes("debt") ? (
+              <Link
+                href="/debts"
+                className="font-medium underline underline-offset-2"
+              >
+                View debts
+              </Link>
+            ) : null}
           </span>
         </Alert>
       ) : null}
@@ -136,7 +155,13 @@ export function TransactionForm({
               className="pr-16 tabular-nums"
               value={amount}
               aria-invalid={Boolean(state.errors?.amount)}
-              onChange={(event) => setAmount(event.target.value)}
+              onChange={(event) => {
+                const nextAmount = event.target.value;
+                setAmount(nextAmount);
+                if (someoneOwesMe && !debtAmountTouched) {
+                  setDebtAmount(nextAmount);
+                }
+              }}
             />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
               {currency}
@@ -273,6 +298,76 @@ export function TransactionForm({
         />
         <FieldError message={state.errors?.merchant} />
       </div>
+
+      {!isEdit && type === "expense" ? (
+        <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
+            <input
+              type="checkbox"
+              name="create_debt"
+              value="on"
+              checked={someoneOwesMe}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setSomeoneOwesMe(checked);
+                if (checked && !debtAmountTouched) {
+                  setDebtAmount(amount);
+                }
+              }}
+              className="size-4 rounded border-input accent-primary focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <span>Someone owes me for this</span>
+          </label>
+
+          {someoneOwesMe ? (
+            <div className="grid gap-4 border-t border-border/70 pt-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="debt-person-name">Person name</Label>
+                <Input
+                  id="debt-person-name"
+                  name="debt_person_name"
+                  placeholder="e.g. Omar"
+                  maxLength={80}
+                  autoComplete="off"
+                  value={debtPersonName}
+                  aria-invalid={Boolean(state.errors?.debt_person_name)}
+                  onChange={(event) => setDebtPersonName(event.target.value)}
+                />
+                <FieldError message={state.errors?.debt_person_name} />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="debt-amount">Amount owed back</Label>
+                <div className="relative">
+                  <Input
+                    id="debt-amount"
+                    name="debt_amount"
+                    inputMode="decimal"
+                    placeholder="0.000"
+                    autoComplete="off"
+                    className="pr-16 tabular-nums"
+                    value={debtAmount}
+                    aria-invalid={Boolean(state.errors?.debt_amount)}
+                    onChange={(event) => {
+                      setDebtAmountTouched(true);
+                      setDebtAmount(event.target.value);
+                    }}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
+                    {currency}
+                  </span>
+                </div>
+                <FieldError message={state.errors?.debt_amount} />
+                {!state.errors?.debt_amount ? (
+                  <p className="text-xs text-muted-foreground">
+                    Defaults to the full amount; edit for split bills.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-end">
         <Button asChild variant="outline" size="lg">

@@ -1,6 +1,13 @@
-import type { CategoryType, TransactionType } from "@/db/types";
+import type {
+  CategoryType,
+  DebtDirection,
+  TransactionType,
+} from "@/db/types";
 import { CATEGORY_ICON_SLUGS } from "@/lib/category-icons";
-import { parseAmountToMinor } from "@/lib/money";
+import {
+  parseAmountToMinor,
+  parseNonNegativeAmountToMinor,
+} from "@/lib/money";
 
 export type FieldErrors = Record<string, string>;
 
@@ -238,6 +245,239 @@ export function parseTemplateForm(
       categoryId,
       description,
       merchant,
+    },
+  };
+}
+
+export type DebtFormValue = {
+  direction: DebtDirection;
+  personName: string;
+  amountMinor: number;
+  note: string | null;
+};
+
+export type LinkedDebtFormValue = {
+  personName: string;
+  amountMinor: number;
+};
+
+export type SavingsGoalCreateValue = {
+  name: string;
+  targetAmountMinor: number;
+  currentAmountMinor: number;
+  color: string | null;
+};
+
+export type SavingsGoalUpdateValue = {
+  name: string;
+  targetAmountMinor: number;
+  color: string | null;
+};
+
+export type SavingsGoalAdjustValue = {
+  mode: "deposit" | "withdraw";
+  amountMinor: number;
+};
+
+export function isDebtDirection(value: string): value is DebtDirection {
+  return value === "owed_to_me" || value === "i_owe";
+}
+
+export function parseDebtForm(formData: FormData): ParseResult<DebtFormValue> {
+  const errors: FieldErrors = {};
+
+  const direction = readString(formData, "direction");
+  if (!isDebtDirection(direction)) {
+    errors.direction = "Choose Owed to Me or I Owe.";
+  }
+
+  const personName = readString(formData, "person_name").trim();
+  if (personName.length < 1) {
+    errors.person_name = "Enter a person's name.";
+  } else if (personName.length > 80) {
+    errors.person_name = "Keep the name under 80 characters.";
+  }
+
+  const amount = parseAmountToMinor(readString(formData, "amount"));
+  if (!amount.ok) {
+    errors.amount = amount.message;
+  }
+
+  const noteRaw = readString(formData, "note").trim();
+  let note: string | null = null;
+  if (noteRaw.length > 0) {
+    if (noteRaw.length > 200) {
+      errors.note = "Keep the note under 200 characters.";
+    } else {
+      note = noteRaw;
+    }
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  return {
+    ok: true,
+    value: {
+      direction: isDebtDirection(direction) ? direction : "owed_to_me",
+      personName,
+      amountMinor: amount.ok ? amount.minor : 0,
+      note,
+    },
+  };
+}
+
+export function parseLinkedDebtForm(
+  formData: FormData,
+  transactionType: TransactionType,
+): ParseResult<LinkedDebtFormValue | null> {
+  const createFlag = readString(formData, "create_debt").trim().toLowerCase();
+  const isChecked =
+    createFlag === "on" || createFlag === "true" || createFlag === "1";
+
+  if (!isChecked || transactionType !== "expense") {
+    return { ok: true, value: null };
+  }
+
+  const errors: FieldErrors = {};
+
+  const personName = readString(formData, "debt_person_name").trim();
+  if (personName.length < 1) {
+    errors.debt_person_name = "Enter who owes you for this expense.";
+  } else if (personName.length > 80) {
+    errors.debt_person_name = "Keep the name under 80 characters.";
+  }
+
+  const amount = parseAmountToMinor(readString(formData, "debt_amount"));
+  if (!amount.ok) {
+    errors.debt_amount = amount.message;
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  return {
+    ok: true,
+    value: {
+      personName,
+      amountMinor: amount.ok ? amount.minor : 0,
+    },
+  };
+}
+
+function parseOptionalGoalColor(
+  raw: string,
+  errors: FieldErrors,
+): string | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  if (!/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    errors.color = "Pick a valid color.";
+    return null;
+  }
+  return trimmed.toUpperCase();
+}
+
+export function parseSavingsGoalCreateForm(
+  formData: FormData,
+): ParseResult<SavingsGoalCreateValue> {
+  const errors: FieldErrors = {};
+
+  const name = readString(formData, "name").trim();
+  if (name.length < 1) {
+    errors.name = "Give the goal a name.";
+  } else if (name.length > 60) {
+    errors.name = "Keep the name under 60 characters.";
+  }
+
+  const target = parseAmountToMinor(readString(formData, "target_amount"));
+  if (!target.ok) {
+    errors.target_amount = target.message;
+  }
+
+  const current = parseNonNegativeAmountToMinor(
+    readString(formData, "current_amount"),
+  );
+  if (!current.ok) {
+    errors.current_amount = current.message;
+  }
+
+  const color = parseOptionalGoalColor(readString(formData, "color"), errors);
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  return {
+    ok: true,
+    value: {
+      name,
+      targetAmountMinor: target.ok ? target.minor : 0,
+      currentAmountMinor: current.ok ? current.minor : 0,
+      color,
+    },
+  };
+}
+
+export function parseSavingsGoalUpdateForm(
+  formData: FormData,
+): ParseResult<SavingsGoalUpdateValue> {
+  const errors: FieldErrors = {};
+
+  const name = readString(formData, "name").trim();
+  if (name.length < 1) {
+    errors.name = "Give the goal a name.";
+  } else if (name.length > 60) {
+    errors.name = "Keep the name under 60 characters.";
+  }
+
+  const target = parseAmountToMinor(readString(formData, "target_amount"));
+  if (!target.ok) {
+    errors.target_amount = target.message;
+  }
+
+  const color = parseOptionalGoalColor(readString(formData, "color"), errors);
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  return {
+    ok: true,
+    value: {
+      name,
+      targetAmountMinor: target.ok ? target.minor : 0,
+      color,
+    },
+  };
+}
+
+export function parseSavingsGoalAdjustForm(
+  formData: FormData,
+): ParseResult<SavingsGoalAdjustValue> {
+  const errors: FieldErrors = {};
+
+  const mode = readString(formData, "mode");
+  if (mode !== "deposit" && mode !== "withdraw") {
+    errors.mode = "Choose deposit or withdraw.";
+  }
+
+  const amount = parseAmountToMinor(readString(formData, "amount"));
+  if (!amount.ok) {
+    errors.amount = amount.message;
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  return {
+    ok: true,
+    value: {
+      mode: mode === "withdraw" ? "withdraw" : "deposit",
+      amountMinor: amount.ok ? amount.minor : 0,
     },
   };
 }

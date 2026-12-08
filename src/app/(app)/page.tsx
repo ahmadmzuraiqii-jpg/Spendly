@@ -16,11 +16,20 @@ export default async function DashboardPage() {
   if (!userId) {
     redirect("/login");
   }
-  const [transactions, settings, templates, categories] = await Promise.all([
+  const [
+    transactions,
+    settings,
+    templates,
+    categories,
+    debtsSummary,
+    savingsSummary,
+  ] = await Promise.all([
     queries.listTransactions(userId),
     queries.getSettings(userId),
     queries.listTemplates(userId),
     queries.listCategoryOptions(userId),
+    queries.getDebtsSummary(userId),
+    queries.getSavingsSummary(userId),
   ]);
   const today = todayLocalDateString();
 
@@ -66,6 +75,8 @@ export default async function DashboardPage() {
 
       <DashboardView
         transactions={transactions}
+        debtsSummary={debtsSummary}
+        savingsSummary={savingsSummary}
         currency={settings.currency}
         today={today}
       />

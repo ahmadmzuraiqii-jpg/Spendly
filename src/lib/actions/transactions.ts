@@ -5,7 +5,12 @@ import { redirect } from "next/navigation";
 import * as queries from "@/lib/supabase/queries";
 import { getVerifiedUserId } from "@/lib/auth";
 import type { FormState } from "@/lib/form-types";
-import { isValidUuid, parseTransactionForm } from "@/lib/validation";
+import {
+  isTransactionType,
+  isValidUuid,
+  parseLinkedDebtForm,
+  parseTransactionForm,
+} from "@/lib/validation";
 
 type SupabaseErrorLike = {
   code?: string;
@@ -72,8 +77,20 @@ export async function createTransactionAction(
   if (typeof userId !== "string") return userId;
 
   const parsed = parseTransactionForm(formData);
-  if (!parsed.ok) {
-    return { errors: parsed.errors };
+  const rawType = formData.get("type");
+  const resolvedType =
+    typeof rawType === "string" && isTransactionType(rawType)
+      ? rawType
+      : "expense";
+  const parsedDebt = parseLinkedDebtForm(formData, resolvedType);
+
+  if (!parsed.ok || !parsedDebt.ok) {
+    return {
+      errors: {
+        ...(parsed.ok ? {} : parsed.errors),
+        ...(parsedDebt.ok ? {} : parsedDebt.errors),
+      },
+    };
   }
 
   const categoryError = await requireMatchingCategory(
@@ -85,8 +102,9 @@ export async function createTransactionAction(
     return categoryError;
   }
 
+  let transactionId: string | null = null;
   try {
-    const transactionId = await queries.createTransaction(userId, parsed.value);
+    transactionId = await queries.createTransaction(userId, parsed.value);
     if (!transactionId) {
       console.error("[transactions:create] insert returned no id");
       return {
@@ -100,7 +118,37 @@ export async function createTransactionAction(
     };
   }
 
+  if (parsedDebt.value) {
+    try {
+      await queries.createDebt(userId, {
+        direction: "owed_to_me",
+        personName: parsedDebt.value.personName,
+        amountMinor: parsedDebt.value.amountMinor,
+        note: parsed.value.description ?? parsed.value.merchant ?? null,
+        transactionId,
+      });
+    } catch (error) {
+      logTransactionError("create:linkedDebt", error);
+      revalidatePath("/transactions");
+      revalidatePath("/");
+      return {
+        formError:
+          "Expense saved, but the linked debt could not be created. You can add it from the Debts page.",
+      };
+    }
+
+    revalidatePath("/transactions");
+    revalidatePath("/debts");
+    revalidatePath("/");
+
+    return {
+      success: `Expense saved and debt for ${parsedDebt.value.personName} recorded.`,
+      savedAt: Date.now(),
+    };
+  }
+
   revalidatePath("/transactions");
+  revalidatePath("/");
 
   return {
     success:

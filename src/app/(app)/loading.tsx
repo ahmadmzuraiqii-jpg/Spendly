@@ -60,6 +60,19 @@ export default function DashboardLoading() {
         ))}
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <Card key={index} className="p-5">
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="size-8 rounded-lg" />
+            </div>
+            <Skeleton className="mt-3 h-7 w-28" />
+            <Skeleton className="mt-2 h-3.5 w-32" />
+          </Card>
+        ))}
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader>

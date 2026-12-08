@@ -106,3 +106,50 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
 AFTER INSERT ON auth.users
 FOR EACH ROW EXECUTE FUNCTION public.on_auth_user_created();
+
+-- Two-Way Debts ("Owed to Me" & "I Owe")
+CREATE TABLE IF NOT EXISTS public.debts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  direction TEXT NOT NULL CHECK (direction IN ('owed_to_me', 'i_owe')),
+  person_name TEXT NOT NULL,
+  amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+  note TEXT,
+  transaction_id UUID REFERENCES public.transactions(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'settled')),
+  settled_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Savings Goals
+CREATE TABLE IF NOT EXISTS public.savings_goals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  target_amount_minor BIGINT NOT NULL CHECK (target_amount_minor > 0),
+  current_amount_minor BIGINT NOT NULL DEFAULT 0 CHECK (current_amount_minor >= 0),
+  color TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Composite indexes for fast per-user reads
+CREATE INDEX IF NOT EXISTS idx_debts_user_status ON public.debts (user_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_savings_goals_user_id ON public.savings_goals (user_id, created_at DESC);
+
+-- Enable Row Level Security
+ALTER TABLE public.debts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.savings_goals ENABLE ROW LEVEL SECURITY;
+
+-- Policies (initplan-friendly `(select auth.uid())` avoids per-row re-evaluation)
+DROP POLICY IF EXISTS "Debts are personal" ON public.debts;
+CREATE POLICY "Debts are personal" ON public.debts
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Savings goals are personal" ON public.savings_goals;
+CREATE POLICY "Savings goals are personal" ON public.savings_goals
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
+
+-- Grants for authenticated users
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.debts, public.savings_goals TO authenticated;

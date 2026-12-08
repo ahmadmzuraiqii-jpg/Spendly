@@ -55,6 +55,47 @@ export function parseAmountToMinor(input: string): AmountParseResult {
   return { ok: true, minor };
 }
 
+/**
+ * Parses a non-negative user amount (empty string defaults to 0) into integer
+ * minor units. Used for optional starting savings balances.
+ */
+export function parseNonNegativeAmountToMinor(input: string): AmountParseResult {
+  const normalized = input.trim().replace(/,/g, ".");
+
+  if (normalized === "") {
+    return { ok: true, minor: 0 };
+  }
+
+  const isValid = /^\d+(\.\d*)?$/.test(normalized) || /^\.\d+$/.test(normalized);
+  if (!isValid) {
+    return {
+      ok: false,
+      message: "Enter a number of 0 or more, such as 25.000.",
+    };
+  }
+
+  const [integerRaw, fractionRaw = ""] = normalized.split(".");
+
+  if (fractionRaw.length > 3) {
+    return {
+      ok: false,
+      message: "Use at most 3 decimal places, for example 12.500.",
+    };
+  }
+
+  const integerPart = integerRaw === "" ? "0" : integerRaw;
+  const fractionPart = (fractionRaw + "000").slice(0, 3);
+
+  const minor =
+    Number(integerPart) * MINOR_UNITS_PER_MAJOR + Number(fractionPart);
+
+  if (!Number.isSafeInteger(minor)) {
+    return { ok: false, message: "That amount is too large." };
+  }
+
+  return { ok: true, minor };
+}
+
 /** Converts integer minor units back into the string format the form uses. */
 export function formatMinorForInput(amountMinor: number): string {
   const major = Math.floor(amountMinor / MINOR_UNITS_PER_MAJOR);

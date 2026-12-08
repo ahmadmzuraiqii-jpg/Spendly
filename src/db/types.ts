@@ -46,3 +46,27 @@ export type TransactionTemplateRow = {
   merchant: string | null;
   created_at?: string;
 };
+
+export type DebtDirection = "owed_to_me" | "i_owe";
+export type DebtStatus = "open" | "settled";
+
+export type DebtRow = {
+  id: string;
+  direction: DebtDirection;
+  person_name: string;
+  amount_minor: number;
+  note: string | null;
+  transaction_id: string | null;
+  status: DebtStatus;
+  settled_at: string | null;
+  created_at: string;
+};
+
+export type SavingsGoalRow = {
+  id: string;
+  name: string;
+  target_amount_minor: number;
+  current_amount_minor: number;
+  color: string | null;
+  created_at: string;
+};
