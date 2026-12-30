@@ -1,13 +1,16 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
-import { RANGE_OPTIONS, type RangeId } from "@/lib/dashboard";
+import { RANGE_OPTIONS, type DateWindow, type RangeId } from "@/lib/dashboard";
+import { formatDisplayDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 type RangeFilterProps = {
   value: RangeId;
   customFrom: string;
   customTo: string;
+  /** The resolved dates, shown so a preset is never ambiguous. */
+  window: DateWindow;
   onChange: (value: RangeId) => void;
   onCustomFromChange: (value: string) => void;
   onCustomToChange: (value: string) => void;
@@ -22,12 +25,13 @@ export function RangeFilter({
   value,
   customFrom,
   customTo,
+  window,
   onChange,
   onCustomFromChange,
   onCustomToChange,
 }: RangeFilterProps) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3">
       <div
         role="group"
         aria-label="Date range"
@@ -76,7 +80,13 @@ export function RangeFilter({
             className="h-9 w-[9.75rem]"
           />
         </div>
-      ) : null}
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {value === "all-time"
+            ? "All dates"
+            : `${formatDisplayDate(window.start)} – ${formatDisplayDate(window.end)}`}
+        </p>
+      )}
     </div>
   );
 }

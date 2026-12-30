@@ -15,6 +15,7 @@ export type CsvTransaction = {
   transaction_date: string;
   type: "income" | "expense";
   category_name: string;
+  account_name: string;
   amount_minor: number;
   description: string | null;
 };
@@ -25,6 +26,7 @@ export const CSV_HEADERS = [
   "Category",
   "Amount",
   "Description",
+  "Account",
 ] as const;
 
 /** Quotes a single CSV field when it contains separators or line breaks. */
@@ -51,6 +53,7 @@ export function transactionsToCsv(rows: readonly CsvTransaction[]): string {
         // Integer minor units → exact decimal string (12.500), no float math.
         formatMinorForInput(transaction.amount_minor),
         transaction.description ?? "",
+        transaction.account_name,
       ]),
     );
   }

@@ -136,8 +136,8 @@ export function ClearDataButton({
                   ) : (
                     " and any custom categories"
                   )}
-                  . Default categories and your preferences (currency, theme)
-                  are kept. This cannot be undone.
+                  , plus every transfer. Your accounts and their starting
+                  balances, default categories, and preferences are kept. This cannot be undone.
                 </p>
               </div>
             </div>

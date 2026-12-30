@@ -42,12 +42,13 @@ const THEME_OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
 type SettingsViewProps = {
   currency: Currency;
   theme: Theme;
+  monthStartDay: number;
   transactionCount: number;
   customCategoryCount: number;
 };
 
 /**
- * The Settings screen. Both preferences save immediately on change: the
+ * The Settings screen. Preferences save immediately on change: the
  * control updates optimistically, the form submits itself, and the server
  * action persists the value and revalidates the whole layout so every page
  * picks up the new display currency.
@@ -59,6 +60,7 @@ type SettingsViewProps = {
 export function SettingsView({
   currency: currencyProp,
   theme: themeProp,
+  monthStartDay,
   transactionCount,
   customCategoryCount,
 }: SettingsViewProps) {
@@ -163,6 +165,34 @@ export function SettingsView({
               </div>
             </div>
 
+            <div className="space-y-2">
+              <label
+                htmlFor="settings-month-start"
+                className="text-sm font-medium text-foreground"
+              >
+                Month starts on day
+              </label>
+              <Select
+                id="settings-month-start"
+                name="month_start_day"
+                defaultValue={monthStartDay}
+                onChange={saveNow}
+              >
+                {Array.from({ length: 31 }, (_, index) => index + 1).map(
+                  (day) => (
+                    <option key={day} value={day}>
+                      {day}
+                    </option>
+                  ),
+                )}
+              </Select>
+              <p className="text-xs leading-5 text-muted-foreground">
+                “This month” and the monthly charts follow it. With 21, a month
+                runs from the 21st to the 20th. Shorter months start on their
+                last day if they don’t have the day you pick.
+              </p>
+            </div>
+
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-foreground">
                 Appearance
@@ -261,7 +291,7 @@ export function SettingsView({
             )}
             <p className="text-xs leading-5 text-muted-foreground">
               {transactionCount > 0
-                ? `Date, Type, Category, Amount, Description — all ${transactionCount.toLocaleString("en-US")} rows.`
+                ? `Date, Type, Category, Amount, Description, Account — all ${transactionCount.toLocaleString("en-US")} rows.`
                 : "Available once you have transactions to export."}
             </p>
           </div>
@@ -279,9 +309,9 @@ export function SettingsView({
                   Danger zone
                 </p>
                 <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                  Delete every transaction and any custom categories. You will
-                  be asked to confirm first; default categories and your
-                  preferences are kept.
+                  Delete every transaction, transfer, and custom category. You
+                  will be asked to confirm first; accounts, default categories,
+                  and your preferences are kept.
                 </p>
               </div>
             </div>

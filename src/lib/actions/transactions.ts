@@ -62,6 +62,15 @@ async function requireMatchingCategory(
   return null;
 }
 
+async function requireOwnAccount(
+  userId: string,
+  accountId: string,
+): Promise<FormState | null> {
+  return (await queries.accountExists(userId, accountId))
+    ? null
+    : { errors: { account_id: "Choose an account." } };
+}
+
 function toFormId(formData: FormData): string | null {
   const raw = formData.get("id");
   if (typeof raw !== "string") return null;
@@ -100,6 +109,10 @@ export async function createTransactionAction(
   );
   if (categoryError) {
     return categoryError;
+  }
+  const accountError = await requireOwnAccount(userId, parsed.value.accountId);
+  if (accountError) {
+    return accountError;
   }
 
   let transactionId: string | null = null;
@@ -183,6 +196,10 @@ export async function updateTransactionAction(
   );
   if (categoryError) {
     return categoryError;
+  }
+  const accountError = await requireOwnAccount(userId, parsed.value.accountId);
+  if (accountError) {
+    return accountError;
   }
 
   try {

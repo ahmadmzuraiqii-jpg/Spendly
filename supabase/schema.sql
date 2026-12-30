@@ -153,3 +153,5 @@ CREATE POLICY "Savings goals are personal" ON public.savings_goals
 
 -- Grants for authenticated users
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.debts, public.savings_goals TO authenticated;
+
+-- Next, run accounts.sql: multiple accounts, transfers, and month start day.

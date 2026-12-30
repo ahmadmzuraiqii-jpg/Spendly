@@ -11,10 +11,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { QuickAddBar } from "@/components/quick-add/quick-add-bar";
-import {
-  TransactionList,
-  TransactionListEmpty,
-} from "@/components/transaction-list";
+import { TransactionsView } from "@/components/transactions-view";
+import { todayLocalDateString } from "@/lib/dates";
 
 export default async function TransactionsPage({
   searchParams,
@@ -33,12 +31,14 @@ export default async function TransactionsPage({
     settings,
     templates,
     categories,
+    accounts,
   ] = await Promise.all([
     searchParams,
     queries.listTransactions(userId),
     queries.getSettings(userId),
     queries.listTemplates(userId),
     queries.listCategoryOptions(userId),
+    queries.listAccounts(userId),
   ]);
 
   // Minimal category drill-down used by the dashboard's expense breakdown.
@@ -94,6 +94,7 @@ export default async function TransactionsPage({
       <QuickAddBar
         templates={templates}
         categories={categories}
+        accounts={accounts}
         currency={settings.currency}
       />
 
@@ -123,8 +124,7 @@ export default async function TransactionsPage({
         </div>
       ) : null}
 
-      {transactions.length === 0 ? (
-        activeCategory ? (
+      {transactions.length === 0 && activeCategory ? (
           <EmptyState
             icon={Tags}
             title="No transactions in this category"
@@ -135,11 +135,13 @@ export default async function TransactionsPage({
               </Button>
             }
           />
-        ) : (
-          <TransactionListEmpty />
-        )
       ) : (
-        <TransactionList items={transactions} currency={settings.currency} />
+        <TransactionsView
+          transactions={transactions}
+          accounts={accounts}
+          currency={settings.currency}
+          today={todayLocalDateString()}
+        />
       )}
 
       <div className="flex items-center justify-center gap-2 pt-2 sm:hidden">

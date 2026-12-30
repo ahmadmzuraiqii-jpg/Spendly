@@ -23,6 +23,7 @@ export default async function DashboardPage() {
     categories,
     debtsSummary,
     savingsSummary,
+    accounts,
   ] = await Promise.all([
     queries.listTransactions(userId),
     queries.getSettings(userId),
@@ -30,6 +31,7 @@ export default async function DashboardPage() {
     queries.listCategoryOptions(userId),
     queries.getDebtsSummary(userId),
     queries.getSavingsSummary(userId),
+    queries.listAccounts(userId),
   ]);
   const today = todayLocalDateString();
 
@@ -70,11 +72,13 @@ export default async function DashboardPage() {
       <QuickAddBar
         templates={templates}
         categories={categories}
+        accounts={accounts}
         currency={settings.currency}
       />
 
       <DashboardView
         transactions={transactions}
+        accounts={accounts}
         debtsSummary={debtsSummary}
         savingsSummary={savingsSummary}
         currency={settings.currency}

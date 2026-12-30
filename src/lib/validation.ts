@@ -7,6 +7,7 @@ import { CATEGORY_ICON_SLUGS } from "@/lib/category-icons";
 import {
   parseAmountToMinor,
   parseNonNegativeAmountToMinor,
+  parseSignedAmountToMinor,
 } from "@/lib/money";
 
 export type FieldErrors = Record<string, string>;
@@ -15,6 +16,7 @@ export type TransactionFormValue = {
   amountMinor: number;
   type: TransactionType;
   categoryId: string;
+  accountId: string;
   date: string;
   description: string | null;
   merchant: string | null;
@@ -32,6 +34,7 @@ export type TemplateFormValue = {
   amountMinor: number;
   type: TransactionType;
   categoryId: string;
+  accountId: string;
   description: string | null;
   merchant: string | null;
 };
@@ -96,6 +99,11 @@ export function parseTransactionForm(
     errors.category_id = "Choose a category.";
   }
 
+  const accountId = readString(formData, "account_id").trim();
+  if (!isValidUuid(accountId)) {
+    errors.account_id = "Choose an account.";
+  }
+
   const date = readString(formData, "date").trim();
   if (!isValidDateString(date)) {
     errors.date = "Choose a valid date.";
@@ -131,6 +139,7 @@ export function parseTransactionForm(
       amountMinor: amount.ok ? amount.minor : 0,
       type: isTransactionType(type) ? type : "expense",
       categoryId,
+      accountId,
       date,
       description,
       merchant,
@@ -212,6 +221,11 @@ export function parseTemplateForm(
     errors.category_id = "Choose a category.";
   }
 
+  const accountId = readString(formData, "account_id").trim();
+  if (!isValidUuid(accountId)) {
+    errors.account_id = "Choose an account.";
+  }
+
   const descriptionRaw = readString(formData, "description").trim();
   let description: string | null = null;
   if (descriptionRaw.length > 0) {
@@ -243,8 +257,103 @@ export function parseTemplateForm(
       amountMinor: amount.ok ? amount.minor : 0,
       type: isTransactionType(type) ? type : "expense",
       categoryId,
+      accountId,
       description,
       merchant,
+    },
+  };
+}
+
+export type AccountFormValue = {
+  name: string;
+  color: string;
+  openingBalanceMinor: number;
+};
+
+export type TransferFormValue = {
+  fromAccountId: string;
+  toAccountId: string;
+  amountMinor: number;
+  date: string;
+  note: string | null;
+};
+
+export function parseAccountForm(
+  formData: FormData,
+): ParseResult<AccountFormValue> {
+  const errors: FieldErrors = {};
+
+  const name = readString(formData, "name").trim();
+  if (name.length < 1) {
+    errors.name = "Give the account a name.";
+  } else if (name.length > 40) {
+    errors.name = "Keep the name under 40 characters.";
+  }
+
+  const color = readString(formData, "color").trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) {
+    errors.color = "Pick a color.";
+  }
+
+  const balance = parseSignedAmountToMinor(
+    readString(formData, "opening_balance"),
+  );
+  if (!balance.ok) {
+    errors.opening_balance = balance.message;
+  }
+
+  if (Object.keys(errors).length > 0 || !balance.ok) {
+    return { ok: false, errors };
+  }
+  return {
+    ok: true,
+    value: { name, color, openingBalanceMinor: balance.minor },
+  };
+}
+
+export function parseTransferForm(
+  formData: FormData,
+): ParseResult<TransferFormValue> {
+  const errors: FieldErrors = {};
+
+  const fromAccountId = readString(formData, "from_account_id").trim();
+  if (!isValidUuid(fromAccountId)) {
+    errors.from_account_id = "Choose an account.";
+  }
+
+  const toAccountId = readString(formData, "to_account_id").trim();
+  if (!isValidUuid(toAccountId)) {
+    errors.to_account_id = "Choose an account.";
+  } else if (toAccountId === fromAccountId) {
+    errors.to_account_id = "Choose a different account.";
+  }
+
+  const amount = parseAmountToMinor(readString(formData, "amount"));
+  if (!amount.ok) {
+    errors.amount = amount.message;
+  }
+
+  const date = readString(formData, "date").trim();
+  if (!isValidDateString(date)) {
+    errors.date = "Choose a valid date.";
+  }
+
+  const note = readString(formData, "note").trim();
+  if (note.length > 200) {
+    errors.note = "Keep the note under 200 characters.";
+  }
+
+  if (Object.keys(errors).length > 0 || !amount.ok) {
+    return { ok: false, errors };
+  }
+  return {
+    ok: true,
+    value: {
+      fromAccountId,
+      toAccountId,
+      amountMinor: amount.minor,
+      date,
+      note: note || null,
     },
   };
 }

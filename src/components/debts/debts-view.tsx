@@ -11,6 +11,7 @@ import type { Currency, DebtDirection, DebtRow, DebtStatus } from "@/db/types";
 import { formatMoney } from "@/lib/money";
 import { AddDebtForm } from "@/components/debts/add-debt-form";
 import { DebtRowItem } from "@/components/debts/debt-row";
+import { RangeFilter } from "@/components/dashboard/range-filter";
 import {
   Card,
   CardContent,
@@ -19,6 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { resolveRange, type RangeId } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
 
 type DirectionFilter = "all" | DebtDirection;
@@ -26,10 +28,32 @@ type DirectionFilter = "all" | DebtDirection;
 export function DebtsView({
   debts,
   currency,
+  today,
+  monthStartDay,
 }: {
   debts: DebtRow[];
   currency: Currency;
+  today: string;
+  monthStartDay: number;
 }) {
+  const [rangeId, setRangeId] = useState<RangeId>("all-time");
+  const [dates, setDates] = useState({ from: "", to: "" });
+  const window = useMemo(
+    () => resolveRange(rangeId, dates, today, monthStartDay),
+    [rangeId, dates, today, monthStartDay],
+  );
+
+  function changeRange(next: RangeId) {
+    if (next === "custom") {
+      const base =
+        rangeId === "all-time"
+          ? resolveRange("this-month", dates, today, monthStartDay)
+          : window;
+      setDates({ from: base.start, to: base.end });
+    }
+    setRangeId(next);
+  }
+
   const [statusFilter, setStatusFilter] = useState<DebtStatus>("open");
   const [directionFilter, setDirectionFilter] =
     useState<DirectionFilter>("all");
@@ -67,9 +91,11 @@ export function DebtsView({
       debts.filter(
         (debt) =>
           debt.status === statusFilter &&
+          debt.created_at.slice(0, 10) >= window.start &&
+          debt.created_at.slice(0, 10) <= window.end &&
           (directionFilter === "all" || debt.direction === directionFilter),
       ),
-    [debts, statusFilter, directionFilter],
+    [debts, statusFilter, directionFilter, window],
   );
 
   return (
@@ -227,7 +253,20 @@ export function DebtsView({
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="space-y-5">
+          <RangeFilter
+            value={rangeId}
+            customFrom={dates.from}
+            customTo={dates.to}
+            window={window}
+            onChange={changeRange}
+            onCustomFromChange={(from) =>
+              setDates((current) => ({ ...current, from }))
+            }
+            onCustomToChange={(to) =>
+              setDates((current) => ({ ...current, to }))
+            }
+          />
           {filteredDebts.length === 0 ? (
             <EmptyState
               icon={HandCoins}
@@ -239,7 +278,7 @@ export function DebtsView({
               description={
                 debts.length === 0
                   ? "Use the form above or check “Someone owes me for this” when logging an expense."
-                  : "Try switching the status tab or direction filter."
+                  : "Try switching the status tab, direction, or dates."
               }
             />
           ) : (

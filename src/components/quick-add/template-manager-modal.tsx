@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { ArrowDownRight, ArrowUpRight, LoaderCircle, Plus, Trash2, X } from "lucide-react";
-import type { CategoryRow, Currency, TransactionType } from "@/db/types";
+import type {
+  AccountRow,
+  CategoryRow,
+  Currency,
+  TransactionType,
+} from "@/db/types";
 import type { TemplateListItem } from "@/lib/supabase/queries";
 import {
   createTemplateAction,
@@ -36,6 +41,7 @@ type TemplateManagerModalProps = {
   onClose: () => void;
   templates: TemplateListItem[];
   categories: CategoryRow[];
+  accounts: AccountRow[];
   currency: Currency;
 };
 
@@ -56,6 +62,7 @@ export function TemplateManagerModal({
   onClose,
   templates,
   categories,
+  accounts,
   currency,
 }: TemplateManagerModalProps) {
   const [state, setState] = useState<FormState>({});
@@ -67,6 +74,7 @@ export function TemplateManagerModal({
   const [type, setType] = useState<TransactionType>("expense");
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const [description, setDescription] = useState("");
   const [merchant, setMerchant] = useState("");
 
@@ -271,6 +279,26 @@ export function TemplateManagerModal({
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="tpl-account">Account</Label>
+                <Select
+                  id="tpl-account"
+                  name="account_id"
+                  value={accountId}
+                  onChange={(event) => setAccountId(event.target.value)}
+                  aria-invalid={
+                    state.errors ? Boolean(state.errors.account_id) : undefined
+                  }
+                >
+                  {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.name}
+                    </option>
+                  ))}
+                </Select>
+                <FieldError message={state.errors?.account_id} />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="tpl-description">
                   Description{" "}
                   <span className="font-normal text-muted-foreground">
@@ -369,7 +397,14 @@ export function TemplateManagerModal({
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         {template.type === "income" ? "Income" : "Expense"} ·{" "}
-                        {template.category_name}
+                        {template.category_name} ·{" "}
+                        {
+                          (
+                            accounts.find(
+                              (account) => account.id === template.account_id,
+                            ) ?? accounts[0]
+                          )?.name
+                        }
                         {template.description
                           ? ` · ${template.description}`
                           : ""}

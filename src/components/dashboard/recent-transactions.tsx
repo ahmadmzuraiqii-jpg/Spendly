@@ -43,7 +43,7 @@ function RecentRow({
             "Untitled transaction"}
         </p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-          {transaction.category_name} ·{" "}
+          {transaction.category_name} · {transaction.account_name} ·{" "}
           {formatDisplayDate(transaction.transaction_date)}
         </p>
       </div>
@@ -75,10 +75,16 @@ function RecentRow({
 type RecentTransactionsProps = {
   items: TransactionListItem[];
   currency: Currency;
+  /** True when entries exist but none fall in the chosen account and dates. */
+  hasOlder: boolean;
 };
 
-/** Latest entries (newest first) with a link through to the full list. */
-export function RecentTransactions({ items, currency }: RecentTransactionsProps) {
+/** Latest entries in the view (newest first) with a link through to the full list. */
+export function RecentTransactions({
+  items,
+  currency,
+  hasOlder,
+}: RecentTransactionsProps) {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between gap-3">
@@ -102,6 +108,10 @@ export function RecentTransactions({ items, currency }: RecentTransactionsProps)
               />
             ))}
           </ul>
+        ) : hasOlder ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            No transactions in this view.
+          </p>
         ) : (
           <TransactionListEmpty />
         )}

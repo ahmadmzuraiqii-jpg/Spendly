@@ -32,10 +32,11 @@ export default async function EditTransactionPage({
     notFound();
   }
 
-  const [transaction, categories, settings] = await Promise.all([
+  const [transaction, categories, settings, accounts] = await Promise.all([
     queries.getTransaction(userId, id),
     queries.listCategoryOptions(userId),
     queries.getSettings(userId),
+    queries.listAccounts(userId),
   ]);
   if (!transaction) {
     notFound();
@@ -71,6 +72,7 @@ export default async function EditTransactionPage({
         <CardContent>
           <TransactionForm
             categories={categories}
+            accounts={accounts}
             currency={settings.currency}
             today={todayLocalDateString()}
             initial={{
@@ -78,6 +80,7 @@ export default async function EditTransactionPage({
               amount: formatMinorForInput(transaction.amount_minor),
               type: transaction.type,
               categoryId: transaction.category_id,
+              accountId: transaction.account_id,
               date: transaction.transaction_date,
               description: transaction.description ?? "",
               merchant: transaction.merchant ?? "",

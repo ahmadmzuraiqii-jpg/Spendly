@@ -14,6 +14,7 @@ export type RangeId =
   | "last-month"
   | "last-3-months"
   | "this-year"
+  | "all-time"
   | "custom";
 
 export type DateWindow = {
@@ -22,7 +23,10 @@ export type DateWindow = {
   label: string;
   prevStart: string;
   prevEnd: string;
+  /** Empty when there is no earlier period to compare with. */
   prevLabel: string;
+  /** The day that charts of recent months count back from. */
+  chartEnd: string;
 };
 
 export type PeriodBucket = {
@@ -79,25 +83,30 @@ function addDays(date: Date, days: number): Date {
   return next;
 }
 
-function addMonths(date: Date, months: number): Date {
-  const day = date.getDate();
-  const target = new Date(date.getFullYear(), date.getMonth() + months, 1);
-  // Clamp to the target month's length so Jan 31 -1 month becomes Dec 31.
-  const lastDay = new Date(
-    target.getFullYear(),
-    target.getMonth() + 1,
-    0,
-  ).getDate();
-  target.setDate(Math.min(day, lastDay));
-  return target;
+/**
+ * The user's month can start on any day (`startDay`, 1–31). A start day the
+ * calendar month doesn't have falls on its last day, so with 31 the February
+ * month starts on Feb 28 or 29.
+ */
+function monthStartIn(year: number, month: number, startDay: number): Date {
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  return new Date(year, month, Math.min(startDay, lastDay));
 }
 
-function startOfMonth(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), 1);
-}
-
-function endOfMonth(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
+/** Start and end of the user's month `offset` months from the one with `date`. */
+function monthSpan(
+  date: Date,
+  startDay: number,
+  offset = 0,
+): { start: Date; end: Date } {
+  const year = date.getFullYear();
+  const startsThisMonth =
+    toIso(date) >= toIso(monthStartIn(year, date.getMonth(), startDay));
+  const month = date.getMonth() - (startsThisMonth ? 0 : 1) + offset;
+  return {
+    start: monthStartIn(year, month, startDay),
+    end: addDays(monthStartIn(year, month + 1, startDay), -1),
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -109,22 +118,15 @@ export const RANGE_OPTIONS: { id: RangeId; label: string }[] = [
   { id: "last-month", label: "Last month" },
   { id: "last-3-months", label: "Last 3 months" },
   { id: "this-year", label: "This year" },
+  { id: "all-time", label: "All time" },
   { id: "custom", label: "Custom" },
 ];
-
-/** Sensible defaults when the user switches to the custom range. */
-export function defaultCustomRange(todayIso: string): {
-  from: string;
-  to: string;
-} {
-  const today = parseIso(todayIso);
-  return { from: toIso(startOfMonth(today)), to: todayIso };
-}
 
 /**
  * Resolves a range into the selected window plus an equal-shape previous
  * window for the month-over-month (or period-over-period) comparison:
- * - month ranges compare against the immediately preceding calendar span,
+ * - month ranges follow the user's month start day and compare against the
+ *   months immediately before,
  * - "this year" compares against the full previous year,
  * - custom ranges compare against the equally long span right before them.
  */
@@ -132,34 +134,35 @@ export function resolveRange(
   rangeId: RangeId,
   custom: { from: string; to: string },
   todayIso: string,
+  startDay = 1,
 ): DateWindow {
   const today = parseIso(todayIso);
 
   switch (rangeId) {
     case "last-month": {
-      const month = addMonths(startOfMonth(today), -1);
+      const month = monthSpan(today, startDay, -1);
+      const before = monthSpan(today, startDay, -2);
       return {
-        start: toIso(startOfMonth(month)),
-        end: toIso(endOfMonth(month)),
+        start: toIso(month.start),
+        end: toIso(month.end),
         label: "Last month",
-        prevStart: toIso(startOfMonth(addMonths(month, -1))),
-        prevEnd: toIso(endOfMonth(addMonths(month, -1))),
+        prevStart: toIso(before.start),
+        prevEnd: toIso(before.end),
         prevLabel: "vs the month before",
+        chartEnd: toIso(month.end),
       };
     }
     case "last-3-months": {
-      // Current span: this calendar month plus the two before it.
-      const spanEnd = endOfMonth(today);
-      const spanStart = startOfMonth(addMonths(today, -2));
-      const prevEnd = addDays(startOfMonth(spanStart), -1);
-      const prevStart = startOfMonth(addMonths(spanStart, -3));
+      // Current span: this month plus the two before it.
+      const end = toIso(monthSpan(today, startDay).end);
       return {
-        start: toIso(spanStart),
-        end: toIso(spanEnd),
+        start: toIso(monthSpan(today, startDay, -2).start),
+        end,
         label: "Last 3 months",
-        prevStart: toIso(prevStart),
-        prevEnd: toIso(prevEnd),
+        prevStart: toIso(monthSpan(today, startDay, -5).start),
+        prevEnd: toIso(monthSpan(today, startDay, -3).end),
         prevLabel: "vs previous 3 months",
+        chartEnd: end,
       };
     }
     case "this-year": {
@@ -172,6 +175,19 @@ export function resolveRange(
         prevStart: toIso(new Date(today.getFullYear() - 1, 0, 1)),
         prevEnd: toIso(new Date(today.getFullYear() - 1, 11, 31)),
         prevLabel: "vs last year",
+        chartEnd: toIso(yearEnd),
+      };
+    }
+    case "all-time": {
+      return {
+        start: "0000-01-01",
+        end: "9999-12-31",
+        label: "All time",
+        // An empty window: nothing comes before all time.
+        prevStart: "",
+        prevEnd: "",
+        prevLabel: "",
+        chartEnd: todayIso,
       };
     }
     case "custom": {
@@ -192,20 +208,24 @@ export function resolveRange(
           prevStart: toIso(prevStart),
           prevEnd: toIso(prevEnd),
           prevLabel: "vs previous period",
+          chartEnd: to,
         };
       }
       // Invalid/empty input falls back to the current month.
-      return resolveRange("this-month", custom, todayIso);
+      return resolveRange("this-month", custom, todayIso, startDay);
     }
     case "this-month":
     default: {
+      const month = monthSpan(today, startDay);
+      const before = monthSpan(today, startDay, -1);
       return {
-        start: toIso(startOfMonth(today)),
-        end: toIso(endOfMonth(today)),
+        start: toIso(month.start),
+        end: toIso(month.end),
         label: "This month",
-        prevStart: toIso(startOfMonth(addMonths(today, -1))),
-        prevEnd: toIso(endOfMonth(addMonths(today, -1))),
+        prevStart: toIso(before.start),
+        prevEnd: toIso(before.end),
         prevLabel: "vs last month",
+        chartEnd: toIso(month.end),
       };
     }
   }
@@ -342,28 +362,40 @@ function bucketize<T extends { key: string; start: string; end: string }>(
 }
 
 /**
- * The `count` calendar months ending with the month that contains
- * `endIso`, oldest first. Labels include the year when the window spans
- * more than one calendar year.
+ * The `count` months ending with the one that contains `endIso`, oldest
+ * first. Labels include the year when the window spans more than one calendar
+ * year; months that don't start on the 1st are labelled by their first day
+ * ("Dec 21") unless there are too many to tell the years apart that way.
  */
 export function buildMonthBuckets(
   transactions: readonly DatedAmount[],
   endIso: string,
   count = 6,
+  startDay = 1,
 ): PeriodBucket[] {
   const end = parseIso(endIso);
-  const entries: { key: string; start: string; end: string; year: number; month: number }[] =
-    [];
+  const entries: {
+    key: string;
+    start: string;
+    end: string;
+    year: number;
+    month: number;
+    day: number;
+  }[] = [];
 
   for (let offset = count - 1; offset >= 0; offset -= 1) {
-    const monthStart = addMonths(startOfMonth(end), -offset);
-    const monthEnd = endOfMonth(monthStart);
+    const { start: monthStart, end: monthEnd } = monthSpan(
+      end,
+      startDay,
+      -offset,
+    );
     entries.push({
       key: `${monthStart.getFullYear()}-${pad(monthStart.getMonth() + 1)}`,
       start: toIso(monthStart),
       end: toIso(monthEnd),
       year: monthStart.getFullYear(),
       month: monthStart.getMonth(),
+      day: monthStart.getDate(),
     });
   }
 
@@ -374,7 +406,9 @@ export function buildMonthBuckets(
     transactions,
     entries,
     (entry) =>
-      spansYears
+      startDay > 1 && count <= 12
+        ? `${MONTH_LABELS[entry.month]} ${entry.day}`
+        : spansYears
         ? `${MONTH_LABELS[entry.month]} ’${String(entry.year).slice(2)}`
         : MONTH_LABELS[entry.month],
   );

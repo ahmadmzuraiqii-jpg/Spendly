@@ -25,6 +25,7 @@ export type AnalyticsRow = {
   type: "income" | "expense";
   amount_minor: number;
   category_id: string;
+  account_id: string;
   category_name: string;
   category_color: string;
   category_icon: string;
@@ -109,8 +110,9 @@ export function buildInsights(input: {
   transactions: readonly AnalyticsRow[];
   window: DateWindow;
   currency: Currency;
+  monthStartDay: number;
 }): Insight[] {
-  const { transactions, window, currency } = input;
+  const { transactions, window, currency, monthStartDay } = input;
   const summary = summarize(transactions, window);
   const current = buildExpenseBreakdown(transactions, window);
   const previous = buildExpenseBreakdown(transactions, {
@@ -122,7 +124,7 @@ export function buildInsights(input: {
   const insights: Insight[] = [];
 
   /* 1. Overall spending vs the previous period. */
-  if (summary.expenseMinor > 0) {
+  if (summary.expenseMinor > 0 && window.prevLabel) {
     if (summary.prevExpenseMinor === 0) {
       insights.push({
         id: "spending-start",
@@ -205,7 +207,7 @@ export function buildInsights(input: {
     consider(slice.name, -slice.amountMinor);
   }
 
-  if (mover) {
+  if (mover && window.prevLabel) {
     const { name, deltaMinor } = mover;
     insights.push({
       id: "category-mover",
@@ -215,7 +217,12 @@ export function buildInsights(input: {
   }
 
   /* 5. Most expensive month of the last year. */
-  const yearBuckets = buildMonthBuckets(transactions, window.end, 12);
+  const yearBuckets = buildMonthBuckets(
+    transactions,
+    window.chartEnd,
+    12,
+    monthStartDay,
+  );
   const busiest = yearBuckets.reduce<{ label: string; expenseMinor: number } | null>(
     (best, bucket) =>
       bucket.expenseMinor > 0 &&
@@ -228,12 +235,17 @@ export function buildInsights(input: {
     insights.push({
       id: "peak-month",
       tone: "neutral",
-      text: `${busiest.label} was your most expensive month of the last year at ${formatMoney(busiest.expenseMinor, currency)}.`,
+      text: `${monthStartDay > 1 ? `The month starting ${busiest.label}` : busiest.label} was your most expensive month of the last year at ${formatMoney(busiest.expenseMinor, currency)}.`,
     });
   }
 
   /* 6. Three-month spending streak (the last three months up to the window). */
-  const recent = buildMonthBuckets(transactions, window.end, 3);
+  const recent = buildMonthBuckets(
+    transactions,
+    window.chartEnd,
+    3,
+    monthStartDay,
+  );
   if (recent.length === 3 && recent[0].expenseMinor > 0) {
     const rising =
       recent[0].expenseMinor < recent[1].expenseMinor &&

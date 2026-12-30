@@ -12,9 +12,10 @@ export default async function AnalyticsPage() {
   if (!userId) {
     redirect("/login");
   }
-  const [transactions, settings] = await Promise.all([
+  const [transactions, settings, accounts] = await Promise.all([
     queries.listTransactionsForAnalytics(userId),
     queries.getSettings(userId),
+    queries.listAccounts(userId),
   ]);
   const today = todayLocalDateString();
 
@@ -29,6 +30,7 @@ export default async function AnalyticsPage() {
 
       <AnalyticsView
         transactions={transactions}
+        accounts={accounts}
         currency={settings.currency}
         today={today}
       />

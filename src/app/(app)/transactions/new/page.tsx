@@ -25,10 +25,11 @@ export default async function NewTransactionPage({
     redirect("/login");
   }
 
-  const [{ type }, categories, settings] = await Promise.all([
+  const [{ type }, categories, settings, accounts] = await Promise.all([
     searchParams,
     queries.listCategoryOptions(userId),
     queries.getSettings(userId),
+    queries.listAccounts(userId),
   ]);
   const requestedType = type ?? "";
   const initialType = isTransactionType(requestedType)
@@ -57,6 +58,7 @@ export default async function NewTransactionPage({
         <CardContent>
           <TransactionForm
             categories={categories}
+            accounts={accounts}
             currency={settings.currency}
             today={todayLocalDateString()}
             initialType={initialType}

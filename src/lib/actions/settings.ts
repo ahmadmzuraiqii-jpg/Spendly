@@ -28,14 +28,14 @@ function isTheme(value: unknown): value is Theme {
 }
 
 /**
- * Saves the display currency and the color theme from the settings form.
+ * Saves the display currency, month start day, and color theme from the settings form.
  *
  * The currency is a *presentation* preference: this action only writes the
  * `settings` row. Stored `amount_minor` values are never read, converted, or
  * rewritten, so an expense of 100 stays 100 in the database — it simply
  * renders with a different symbol from now on.
  *
- * Both preferences are cross-cutting, so the entire layout (every page)
+ * These preferences are cross-cutting, so the entire layout (every page)
  * revalidates and immediately shows the new values.
  */
 export async function saveSettingsAction(
@@ -51,25 +51,39 @@ export async function saveSettingsAction(
   if (!isCurrency(currency)) {
     return { formError: "Choose a supported display currency." };
   }
+  const monthStartDay = Number(formData.get("month_start_day"));
+  if (
+    !Number.isInteger(monthStartDay) ||
+    monthStartDay < 1 ||
+    monthStartDay > 31
+  ) {
+    return { formError: "Choose a day from 1 to 31." };
+  }
   if (!isTheme(theme)) {
     return { formError: "Choose light or dark mode." };
   }
 
-  await queries.updateSettings(userId, { currency, theme });
+  const saved = await queries.updateSettings(userId, {
+    currency,
+    theme,
+    month_start_day: monthStartDay,
+  });
+  if (!saved) {
+    return { formError: "Could not save your preferences. Please try again." };
+  }
   revalidatePath("/", "layout");
 
   return {
-    success: `Preferences saved — amounts now display as ${currency}.`,
+    success: "Preferences saved.",
     savedAt: Date.now(),
   };
 }
 
 /**
- * Deletes every transaction and every custom (non-default) category after
+ * Deletes every transaction, transfer, and custom (non-default) category after
  * the user confirmed the warning modal. The confirmation token must come
  * back with the form, so the delete only ever runs from that explicit
- * submit. Default categories and the settings row (currency, theme) are
- * kept. The whole layout revalidates so all pages immediately reflect the
+ * submit. Accounts, default categories, and the settings row are kept. The whole layout revalidates so all pages immediately reflect the
  * empty state.
  */
 export async function clearAllDataAction(
@@ -86,7 +100,11 @@ export async function clearAllDataAction(
   const result = await queries.clearAllData(userId);
   revalidatePath("/", "layout");
 
-  if (result.transactionsDeleted === 0 && result.categoriesDeleted === 0) {
+  if (
+    result.transactionsDeleted === 0 &&
+    result.transfersDeleted === 0 &&
+    result.categoriesDeleted === 0
+  ) {
     return { formError: "There was no data to clear." };
   }
 
@@ -98,6 +116,13 @@ export async function clearAllDataAction(
       }`,
     );
   }
+  if (result.transfersDeleted > 0) {
+    parts.push(
+      `${result.transfersDeleted} ${
+        result.transfersDeleted === 1 ? "transfer" : "transfers"
+      }`,
+    );
+  }
   if (result.categoriesDeleted > 0) {
     parts.push(
       `${result.categoriesDeleted} custom ${
@@ -106,7 +131,7 @@ export async function clearAllDataAction(
     );
   }
 
-  return { success: `Cleared ${parts.join(" and ")}.`, savedAt: Date.now() };
+  return { success: `Cleared ${parts.join(", ")}.`, savedAt: Date.now() };
 }
 
 /**

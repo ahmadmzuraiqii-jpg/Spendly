@@ -71,6 +71,10 @@ export async function createTemplateAction(
     };
   }
 
+  if (!(await queries.accountExists(userId, parsed.value.accountId))) {
+    return { errors: { account_id: "Choose an account." } };
+  }
+
   if (await queries.templateNameExists(userId, parsed.value.name)) {
     return {
       errors: { name: "You already have a template with that name." },

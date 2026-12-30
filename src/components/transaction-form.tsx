@@ -1,19 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useState,
+  type FormEvent,
+} from "react";
 import { ArrowDownRight, ArrowUpRight, LoaderCircle } from "lucide-react";
 import {
   createTransactionAction,
   updateTransactionAction,
 } from "@/lib/actions/transactions";
-import type { CategoryRow, Currency, TransactionType } from "@/db/types";
+import type {
+  AccountRow,
+  CategoryRow,
+  Currency,
+  TransactionType,
+} from "@/db/types";
 import type { FormState } from "@/lib/form-types";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { useActiveView } from "@/components/view/view-provider";
+import { ALL_ACCOUNTS } from "@/lib/view";
 import { cn } from "@/lib/utils";
 
 type InitialTransaction = {
@@ -21,6 +33,7 @@ type InitialTransaction = {
   amount: string;
   type: TransactionType;
   categoryId: string;
+  accountId: string;
   date: string;
   description: string;
   merchant: string;
@@ -28,6 +41,7 @@ type InitialTransaction = {
 
 type TransactionFormProps = {
   categories: CategoryRow[];
+  accounts: AccountRow[];
   currency: Currency;
   /** Used for the create form; edit mode keeps the stored date. */
   today: string;
@@ -46,6 +60,7 @@ function FieldError({ message }: { message?: string }) {
 
 export function TransactionForm({
   categories,
+  accounts,
   currency,
   today,
   initialType = "expense",
@@ -59,6 +74,14 @@ export function TransactionForm({
   );
   const [categoryId, setCategoryId] = useState(
     initial?.categoryId ?? "",
+  );
+  // A new entry goes to the account being viewed, or else the first one.
+  const { accountId: viewedAccount } = useActiveView(accounts, today);
+  const [accountId, setAccountId] = useState(
+    initial?.accountId ??
+      (viewedAccount === ALL_ACCOUNTS
+        ? (accounts[0]?.id ?? "")
+        : viewedAccount),
   );
   const [date, setDate] = useState(initial?.date ?? today);
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -102,6 +125,15 @@ export function TransactionForm({
     }
   }
 
+  // Submitted by hand rather than through `action`: React resets such a form
+  // after saving, which would snap the account pickers back to their first
+  // values and send the next entry to the wrong account.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => formAction(formData));
+  }
+
   const visibleCategories = categories.filter(
     (category) => category.type === type,
   );
@@ -115,7 +147,7 @@ export function TransactionForm({
         : "Add expense";
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-5">
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <input type="hidden" name="type" value={type} />
 
@@ -225,6 +257,24 @@ export function TransactionForm({
           })}
         </div>
         <FieldError message={state.errors?.type} />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="account">Account</Label>
+        <Select
+          id="account"
+          name="account_id"
+          value={accountId}
+          aria-invalid={Boolean(state.errors?.account_id)}
+          onChange={(event) => setAccountId(event.target.value)}
+        >
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
+        </Select>
+        <FieldError message={state.errors?.account_id} />
       </div>
 
       <div className="space-y-2">

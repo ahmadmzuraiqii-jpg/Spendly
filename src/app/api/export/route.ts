@@ -6,7 +6,7 @@ import { todayLocalDateString } from "@/lib/dates";
 
 /**
  * GET /api/export — downloads every stored transaction as a CSV file with the
- * columns Date, Type, Category, Amount, Description.
+ * columns Date, Type, Category, Amount, Description, Account.
  *
  * `connection()` defers this handler to request time (with Cache Components
  * enabled a GET route would otherwise be a candidate for prerendering, and a

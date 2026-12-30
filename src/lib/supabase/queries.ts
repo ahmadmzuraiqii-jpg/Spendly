@@ -15,10 +15,14 @@ import type {
   DebtStatus,
   DebtRow,
   SavingsGoalRow,
+  AccountRow,
+  TransferRow,
 } from "@/db/types";
 
 export type CategoryWithCount = CategoryRow & { transaction_count: number };
 export type TransactionListItem = TransactionRow & {
+  account_name: string;
+  account_color: string;
   category_name: string;
   category_color: string;
   category_icon: string;
@@ -62,9 +66,9 @@ function extractTransactionCount(rel: unknown): number {
 
 const CATEGORY_COLUMNS = "id, name, type, color, icon, is_default";
 const TRANSACTION_COLUMNS =
-  "id, amount_minor, type, category_id, description, merchant, date";
+  "id, amount_minor, type, category_id, account_id, description, merchant, date";
 const TEMPLATE_COLUMNS =
-  "id, name, amount_minor, type, category_id, description, merchant";
+  "id, name, amount_minor, type, category_id, account_id, description, merchant";
 const DEBT_COLUMNS =
   "id, direction, person_name, amount_minor, note, transaction_id, status, settled_at, created_at";
 const SAVINGS_GOAL_COLUMNS =
@@ -97,11 +101,14 @@ function mapTransactionListItem(
     description: string | null;
     merchant: string | null;
     date: string;
+    account_id: string;
+    accounts?: unknown;
     categories?: unknown;
   },
   updatedAt?: string,
 ): TransactionListItem {
   const category = extractJoinedCategory(row.categories);
+  const account = extractJoinedCategory(row.accounts);
   return {
     id: row.id,
     amount_minor: row.amount_minor,
@@ -110,6 +117,9 @@ function mapTransactionListItem(
     description: row.description ?? null,
     merchant: row.merchant,
     transaction_date: row.date,
+    account_id: row.account_id,
+    account_name: account.name,
+    account_color: account.color,
     ...(updatedAt !== undefined ? { updated_at: updatedAt } : {}),
     category_name: category.name,
     category_color: category.color,
@@ -125,6 +135,7 @@ function mapTemplateListItem(row: {
   category_id: string;
   description: string | null;
   merchant: string | null;
+  account_id: string | null;
   categories?: unknown;
 }): TemplateListItem {
   const category = extractJoinedCategory(row.categories);
@@ -134,6 +145,7 @@ function mapTemplateListItem(row: {
     amount_minor: row.amount_minor,
     type: row.type,
     category_id: row.category_id,
+    account_id: row.account_id ?? null,
     description: row.description ?? null,
     merchant: row.merchant,
     category_name: category.name,
@@ -146,19 +158,24 @@ function mapTemplateListItem(row: {
 /* Settings                                                            */
 /* ------------------------------------------------------------------ */
 
-export type Settings = { currency: Currency; theme: Theme };
+export type Settings = {
+  currency: Currency;
+  theme: Theme;
+  /** Day of the month (1–31) on which the user's month starts. */
+  month_start_day: number;
+};
 
 export const getSettings = cache(async (userId: string): Promise<Settings> => {
   const supabase = await createClient();
 
   const { data, error } = await supabase
     .from("settings")
-    .select("currency, theme")
+    .select("currency, theme, month_start_day")
     .eq("user_id", userId)
     .single();
 
   if (error || !data) {
-    return { currency: "JOD", theme: "dark" };
+    return { currency: "JOD", theme: "dark", month_start_day: 1 };
   }
   return data as Settings;
 });
@@ -168,6 +185,7 @@ export async function updateSettings(
   input: {
     currency?: Currency;
     theme?: Theme;
+    month_start_day?: number;
   },
 ): Promise<boolean> {
   const supabase = await createClient();
@@ -182,6 +200,7 @@ export async function updateSettings(
 
 export async function clearAllData(userId: string): Promise<{
   transactionsDeleted: number;
+  transfersDeleted: number;
   categoriesDeleted: number;
 }> {
   const supabase = await createClient();
@@ -193,20 +212,190 @@ export async function clearAllData(userId: string): Promise<{
     .delete({ count: "exact" })
     .eq("user_id", userId);
 
+  const { count: transfersDeleted, error: fError } = await supabase
+    .from("transfers")
+    .delete({ count: "exact" })
+    .eq("user_id", userId);
+
   const { count: categoriesDeleted, error: cError } = await supabase
     .from("categories")
     .delete({ count: "exact" })
     .eq("user_id", userId)
     .eq("is_default", false);
 
-  if (tError || cError) {
-    console.error("Error clearing data", tError || cError);
+  if (tError || fError || cError) {
+    console.error("Error clearing data", tError || fError || cError);
   }
 
   return {
     transactionsDeleted: transactionsDeleted || 0,
+    transfersDeleted: transfersDeleted || 0,
     categoriesDeleted: categoriesDeleted || 0,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Accounts and transfers                                              */
+/* ------------------------------------------------------------------ */
+
+/** Every account with its live balance, the first account leading. */
+export async function listAccounts(userId: string): Promise<AccountRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("account_balances")
+    .select(
+      "id, name, color, is_default, opening_balance_minor, balance_minor, entry_count",
+    )
+    .eq("user_id", userId)
+    .order("is_default", { ascending: false })
+    .order("created_at", { ascending: true });
+
+  if (error || !data) {
+    console.error("Could not load accounts", error?.code, error?.message);
+    return [];
+  }
+
+  return data.map((row) => ({
+    id: row.id,
+    name: row.name,
+    color: row.color,
+    is_default: Boolean(row.is_default),
+    opening_balance_minor: Number(row.opening_balance_minor),
+    balance_minor: Number(row.balance_minor),
+    entry_count: Number(row.entry_count),
+  }));
+}
+
+export async function accountExists(
+  userId: string,
+  id: string,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("accounts")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("id", id)
+    .maybeSingle();
+  return Boolean(data);
+}
+
+type AccountInput = {
+  name: string;
+  color: string;
+  openingBalanceMinor: number;
+};
+
+export async function createAccount(
+  userId: string,
+  input: AccountInput,
+): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("accounts").insert({
+    user_id: userId,
+    name: input.name,
+    color: input.color,
+    opening_balance_minor: input.openingBalanceMinor,
+  });
+  if (error) throw error;
+}
+
+export async function updateAccount(
+  userId: string,
+  id: string,
+  input: AccountInput,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("accounts")
+    .update({
+      name: input.name,
+      color: input.color,
+      opening_balance_minor: input.openingBalanceMinor,
+    })
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+/** The first account can't be removed: entries saved without one go there. */
+export async function deleteAccount(
+  userId: string,
+  id: string,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("accounts")
+    .delete()
+    .eq("user_id", userId)
+    .eq("id", id)
+    .eq("is_default", false)
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function listTransfers(userId: string): Promise<TransferRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transfers")
+    .select("id, from_account_id, to_account_id, amount_minor, date, note")
+    .eq("user_id", userId)
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error || !data) return [];
+
+  return data.map((row) => ({
+    id: row.id,
+    from_account_id: row.from_account_id,
+    to_account_id: row.to_account_id,
+    amount_minor: Number(row.amount_minor),
+    transfer_date: row.date,
+    note: row.note ?? null,
+  }));
+}
+
+export async function createTransfer(
+  userId: string,
+  input: {
+    fromAccountId: string;
+    toAccountId: string;
+    amountMinor: number;
+    date: string;
+    note: string | null;
+  },
+): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("transfers").insert({
+    user_id: userId,
+    from_account_id: input.fromAccountId,
+    to_account_id: input.toAccountId,
+    amount_minor: input.amountMinor,
+    date: input.date,
+    note: input.note,
+  });
+  if (error) throw error;
+}
+
+export async function deleteTransfer(
+  userId: string,
+  id: string,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transfers")
+    .delete()
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
 }
 
 /* ------------------------------------------------------------------ */
@@ -388,7 +577,9 @@ export async function listTransactions(
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("transactions")
-    .select(`${TRANSACTION_COLUMNS}, categories(name, color, icon)`)
+    .select(
+      `${TRANSACTION_COLUMNS}, categories(name, color, icon), accounts(name, color)`,
+    )
     .eq("user_id", userId)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
@@ -405,7 +596,7 @@ export async function listTransactionsForAnalytics(
   const { data, error } = await supabase
     .from("transactions")
     .select(
-      "amount_minor, type, category_id, date, categories(name, color, icon)",
+      "amount_minor, type, category_id, account_id, date, categories(name, color, icon)",
     )
     .eq("user_id", userId)
     .order("date", { ascending: false });
@@ -419,6 +610,7 @@ export async function listTransactionsForAnalytics(
       type: t.type,
       amount_minor: t.amount_minor,
       category_id: t.category_id,
+      account_id: t.account_id,
       category_name: category.name,
       category_color: category.color,
       category_icon: category.icon,
@@ -433,7 +625,9 @@ export async function getTransaction(
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("transactions")
-    .select(`${TRANSACTION_COLUMNS}, created_at, categories(name, color, icon)`)
+    .select(
+      `${TRANSACTION_COLUMNS}, created_at, categories(name, color, icon), accounts(name, color)`,
+    )
     .eq("user_id", userId)
     .eq("id", id)
     .single();
@@ -449,6 +643,7 @@ export async function createTransaction(
     amountMinor: number;
     type: TransactionType;
     categoryId: string;
+    accountId: string;
     date: string;
     description: string | null;
     merchant: string | null;
@@ -461,6 +656,7 @@ export async function createTransaction(
       amount_minor: input.amountMinor,
       type: input.type,
       category_id: input.categoryId,
+      account_id: input.accountId,
       date: input.date,
       description: input.description,
       merchant: input.merchant,
@@ -482,6 +678,7 @@ export async function updateTransaction(
     amountMinor: number;
     type: TransactionType;
     categoryId: string;
+    accountId: string;
     date: string;
     description: string | null;
     merchant: string | null;
@@ -494,6 +691,7 @@ export async function updateTransaction(
       amount_minor: input.amountMinor,
       type: input.type,
       category_id: input.categoryId,
+      account_id: input.accountId,
       date: input.date,
       description: input.description,
       merchant: input.merchant,
@@ -592,6 +790,7 @@ export async function createTemplate(
     amountMinor: number;
     type: TransactionType;
     categoryId: string;
+    accountId: string;
     description: string | null;
     merchant: string | null;
   },
@@ -604,6 +803,7 @@ export async function createTemplate(
       amount_minor: input.amountMinor,
       type: input.type,
       category_id: input.categoryId,
+      account_id: input.accountId,
       description: input.description,
       merchant: input.merchant,
       user_id: userId,
@@ -644,7 +844,7 @@ export async function logTemplateForDate(
   // Fetch the template
   const { data: template, error: fetchError } = await supabase
     .from("transaction_templates")
-    .select("amount_minor, type, category_id, description, merchant")
+    .select("amount_minor, type, category_id, account_id, description, merchant")
     .eq("user_id", userId)
     .eq("id", id)
     .single();
@@ -659,6 +859,7 @@ export async function logTemplateForDate(
     amount_minor: template.amount_minor,
     type: template.type,
     category_id: template.category_id,
+    account_id: template.account_id,
     description: template.description,
     merchant: template.merchant,
     date,
@@ -680,7 +881,7 @@ export async function logAllTemplatesForDate(
   // Fetch all templates
   const { data: templates, error: fetchError } = await supabase
     .from("transaction_templates")
-    .select("amount_minor, type, category_id, description, merchant")
+    .select("amount_minor, type, category_id, account_id, description, merchant")
     .eq("user_id", userId);
 
   if (fetchError) {
@@ -694,6 +895,7 @@ export async function logAllTemplatesForDate(
       amount_minor: t.amount_minor,
       type: t.type,
       category_id: t.category_id,
+      account_id: t.account_id,
       description: t.description,
       merchant: t.merchant,
       date,

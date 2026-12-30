@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { LoaderCircle, Plus, ListChecks, Zap } from "lucide-react";
-import type { CategoryRow, Currency } from "@/db/types";
+import type { AccountRow, CategoryRow, Currency } from "@/db/types";
 import type { TemplateListItem } from "@/lib/supabase/queries";
 import { logTemplateAction } from "@/lib/actions/templates";
 import type { FormState } from "@/lib/form-types";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 type QuickAddBarProps = {
   templates: TemplateListItem[];
   categories: CategoryRow[];
+  accounts: AccountRow[];
   currency: Currency;
 };
 
@@ -30,6 +31,7 @@ type QuickAddBarProps = {
 export function QuickAddBar({
   templates,
   categories,
+  accounts,
   currency,
 }: QuickAddBarProps) {
   const [banner, setBanner] = useState<FormState>({});
@@ -208,6 +210,7 @@ export function QuickAddBar({
         onClose={closeManager}
         templates={templates}
         categories={categories}
+        accounts={accounts}
         currency={currency}
       />
 

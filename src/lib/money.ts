@@ -96,8 +96,21 @@ export function parseNonNegativeAmountToMinor(input: string): AmountParseResult 
   return { ok: true, minor };
 }
 
+/** Like the parser above, but also accepts a leading minus (overdrawn accounts). */
+export function parseSignedAmountToMinor(input: string): AmountParseResult {
+  const trimmed = input.trim();
+  const negative = /^[-−]/.test(trimmed);
+  const parsed = parseNonNegativeAmountToMinor(
+    negative ? trimmed.slice(1) : trimmed,
+  );
+  return parsed.ok && negative && parsed.minor > 0
+    ? { ok: true, minor: -parsed.minor }
+    : parsed;
+}
+
 /** Converts integer minor units back into the string format the form uses. */
 export function formatMinorForInput(amountMinor: number): string {
+  if (amountMinor < 0) return `-${formatMinorForInput(-amountMinor)}`;
   const major = Math.floor(amountMinor / MINOR_UNITS_PER_MAJOR);
   const fraction = String(amountMinor % MINOR_UNITS_PER_MAJOR).padStart(3, "0");
   return `${major}.${fraction}`;

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { Currency } from "@/db/types";
+import { useMemo } from "react";
+import type { AccountRow, Currency } from "@/db/types";
 import type {
   DebtsSummary,
   SavingsSummary,
@@ -10,19 +10,15 @@ import type {
 import { DebtsSavingsCards } from "@/components/dashboard/debts-savings-cards";
 import { ExpenseBreakdown } from "@/components/dashboard/expense-breakdown";
 import { IncomeExpenseChart } from "@/components/dashboard/income-expense-chart";
-import { RangeFilter } from "@/components/dashboard/range-filter";
 import { RecentTransactions } from "@/components/dashboard/recent-transactions";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
-import {
-  defaultCustomRange,
-  recentTransactions,
-  resolveRange,
-  summarize,
-  type RangeId,
-} from "@/lib/dashboard";
+import { ViewFilters } from "@/components/view/view-filters";
+import { inAccount, useActiveView } from "@/components/view/view-provider";
+import { recentTransactions, summarize } from "@/lib/dashboard";
 
 type DashboardViewProps = {
   transactions: TransactionListItem[];
+  accounts: AccountRow[];
   debtsSummary: DebtsSummary;
   savingsSummary: SavingsSummary;
   currency: Currency;
@@ -31,55 +27,44 @@ type DashboardViewProps = {
 };
 
 /**
- * Client-side dashboard: the date-range state lives here so switching a
- * preset recomputes cards, charts and breakdowns instantly without a round
+ * Client-side dashboard: switching the account or dates recomputes cards, charts and breakdowns instantly without a round
  * trip. All aggregation goes through `src/lib/dashboard.ts`, which keeps
  * money in integer minor units.
  */
 export function DashboardView({
-  transactions,
+  transactions: allTransactions,
+  accounts,
   debtsSummary,
   savingsSummary,
   currency,
   today,
 }: DashboardViewProps) {
-  const [rangeId, setRangeId] = useState<RangeId>("this-month");
-  const [custom, setCustom] = useState(() => defaultCustomRange(today));
-
-  const dateWindow = useMemo(
-    () => resolveRange(rangeId, custom, today),
-    [rangeId, custom, today],
+  const view = useActiveView(accounts, today);
+  const { accountId, window: dateWindow, monthStartDay } = view;
+  const transactions = useMemo(
+    () => inAccount(allTransactions, accountId),
+    [allTransactions, accountId],
   );
   const summary = useMemo(
     () => summarize(transactions, dateWindow),
     [transactions, dateWindow],
   );
   const recent = useMemo(
-    () => recentTransactions(transactions, 10),
-    [transactions],
+    () =>
+      recentTransactions(
+        transactions.filter(
+          (item) =>
+            item.transaction_date >= dateWindow.start &&
+            item.transaction_date <= dateWindow.end,
+        ),
+        10,
+      ),
+    [transactions, dateWindow],
   );
-
-  function handleRangeChange(next: RangeId) {
-    if (next === "custom") {
-      setCustom(defaultCustomRange(today));
-    }
-    setRangeId(next);
-  }
 
   return (
     <div className="space-y-6">
-      <RangeFilter
-        value={rangeId}
-        customFrom={custom.from}
-        customTo={custom.to}
-        onChange={handleRangeChange}
-        onCustomFromChange={(value) =>
-          setCustom((current) => ({ ...current, from: value }))
-        }
-        onCustomToChange={(value) =>
-          setCustom((current) => ({ ...current, to: value }))
-        }
-      />
+      <ViewFilters accounts={accounts} currency={currency} view={view} />
 
       <SummaryCards
         summary={summary}
@@ -97,8 +82,9 @@ export function DashboardView({
         <IncomeExpenseChart
           className="lg:col-span-3"
           transactions={transactions}
-          windowEnd={dateWindow.end}
+          windowEnd={dateWindow.chartEnd}
           windowLabel={dateWindow.label}
+          monthStartDay={monthStartDay}
           currency={currency}
         />
         <ExpenseBreakdown
@@ -109,7 +95,11 @@ export function DashboardView({
         />
       </div>
 
-      <RecentTransactions items={recent} currency={currency} />
+      <RecentTransactions
+        items={recent}
+        currency={currency}
+        hasOlder={allTransactions.length > 0}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   HandCoins,
+  Landmark,
   LayoutDashboard,
   PiggyBank,
   Settings,
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
+  { href: "/accounts", label: "Accounts", icon: Landmark },
   { href: "/debts", label: "Debts", icon: HandCoins },
   { href: "/savings", label: "Savings", icon: PiggyBank },
   { href: "/categories", label: "Categories", icon: Tags },

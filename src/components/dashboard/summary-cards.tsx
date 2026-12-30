@@ -96,7 +96,7 @@ export function SummaryCards({ summary, currency, prevLabel }: SummaryCardsProps
     },
     {
       key: "net",
-      label: "Net Balance",
+      label: "Income minus expenses",
       value: formatMoney(summary.netMinor, currency),
       valueClassName:
         summary.netMinor > 0

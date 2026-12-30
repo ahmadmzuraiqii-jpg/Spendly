@@ -22,12 +22,13 @@ export default async function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="Preferences save the moment you change them. Everything stays on this computer — no accounts, no sync."
+        description="Preferences save the moment you change them."
       />
 
       <SettingsView
         currency={settings.currency}
         theme={settings.theme}
+        monthStartDay={settings.month_start_day}
         transactionCount={transactionCount}
         customCategoryCount={customCategoryCount}
       />

@@ -20,6 +20,7 @@ export type TransactionRow = {
   amount_minor: number;
   type: TransactionType;
   category_id: string;
+  account_id: string;
   description: string | null;
   merchant: string | null;
   transaction_date: string;
@@ -32,6 +33,7 @@ export type SettingsRow = {
   user_id: string;
   currency: Currency;
   theme: Theme;
+  month_start_day: number;
   created_at: string;
   updated_at: string;
 };
@@ -42,9 +44,32 @@ export type TransactionTemplateRow = {
   amount_minor: number;
   type: TransactionType;
   category_id: string;
+  /** Null means the first account. */
+  account_id: string | null;
   description: string | null;
   merchant: string | null;
   created_at?: string;
+};
+
+export type AccountRow = {
+  id: string;
+  name: string;
+  color: string;
+  is_default: boolean;
+  opening_balance_minor: number;
+  /** Opening balance plus every transaction and transfer. */
+  balance_minor: number;
+  /** Transactions and transfers recorded on this account. */
+  entry_count: number;
+};
+
+export type TransferRow = {
+  id: string;
+  from_account_id: string;
+  to_account_id: string;
+  amount_minor: number;
+  transfer_date: string;
+  note: string | null;
 };
 
 export type DebtDirection = "owed_to_me" | "i_owe";

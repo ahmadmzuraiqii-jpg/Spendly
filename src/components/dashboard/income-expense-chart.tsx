@@ -87,6 +87,7 @@ type IncomeExpenseChartProps = {
   transactions: readonly TransactionRow[];
   windowEnd: string;
   windowLabel: string;
+  monthStartDay: number;
   currency: Currency;
   className?: string;
 };
@@ -102,6 +103,7 @@ export function IncomeExpenseChart({
   transactions,
   windowEnd,
   windowLabel,
+  monthStartDay,
   currency,
   className,
 }: IncomeExpenseChartProps) {
@@ -110,9 +112,9 @@ export function IncomeExpenseChart({
   const buckets = useMemo(
     () =>
       view === "monthly"
-        ? buildMonthBuckets(transactions, windowEnd)
+        ? buildMonthBuckets(transactions, windowEnd, 6, monthStartDay)
         : buildYearBuckets(transactions, windowEnd),
-    [transactions, view, windowEnd],
+    [transactions, view, windowEnd, monthStartDay],
   );
 
   const hasData = buckets.some(

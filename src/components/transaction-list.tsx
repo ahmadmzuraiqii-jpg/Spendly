@@ -113,7 +113,7 @@ export function TransactionList({
 }) {
   return (
     <>
-      {/* Desktop: full table. The card scrolls horizontally when six columns
+      {/* Desktop: full table. The card scrolls horizontally when the columns
           don't fit the content column (roughly 640–1130px viewports) instead
           of letting the page itself overflow. `relative` anchors sr-only
           spans (the Actions header) so they scroll with — and are clipped by
@@ -130,6 +130,9 @@ export function TransactionList({
               </th>
               <th scope="col" className="px-4 py-3">
                 Date
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Account
               </th>
               <th scope="col" className="px-4 py-3">
                 Type
@@ -172,6 +175,9 @@ export function TransactionList({
                   </td>
                   <td className="whitespace-nowrap px-4 py-3.5 text-sm text-muted-foreground">
                     {formatDisplayDate(transaction.transaction_date)}
+                  </td>
+                  <td className="max-w-[10rem] truncate px-4 py-3.5 text-sm text-muted-foreground">
+                    {transaction.account_name}
                   </td>
                   <td className="px-4 py-3.5">
                     <TypeBadge type={transaction.type} />
@@ -236,7 +242,8 @@ export function TransactionList({
 
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
                 <span className="text-xs text-muted-foreground">
-                  {formatDisplayDate(transaction.transaction_date)}
+                  {formatDisplayDate(transaction.transaction_date)} ·{" "}
+                  {transaction.account_name}
                 </span>
                 <div className="flex items-center gap-1">
                   <EditLink transaction={transaction} />

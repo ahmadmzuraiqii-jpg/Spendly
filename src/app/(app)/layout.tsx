@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
 import { connection } from "next/server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import * as queries from "@/lib/supabase/queries";
 import { getUserId } from "@/lib/auth";
 import { AppShell } from "@/components/app-shell";
+import { ViewProvider } from "@/components/view/view-provider";
+import { parseSavedView, VIEW_COOKIE } from "@/lib/view";
 
 /**
  * Applies the saved `settings.theme` before this segment paints and refreshes
@@ -30,14 +33,17 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const { theme } = await queries.getSettings(userId);
+  const { theme, month_start_day } = await queries.getSettings(userId);
+  const savedView = parseSavedView((await cookies()).get(VIEW_COOKIE)?.value);
   const script = dbThemeScript.replace("__THEME__", JSON.stringify(theme));
 
   return (
     <>
       {/* Runs as the body starts parsing: theme set before content paints. */}
       <script dangerouslySetInnerHTML={{ __html: script }} />
-      <AppShell>{children}</AppShell>
+      <ViewProvider initialView={savedView} monthStartDay={month_start_day}>
+        <AppShell>{children}</AppShell>
+      </ViewProvider>
     </>
   );
 }
