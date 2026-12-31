@@ -136,7 +136,7 @@ export function ClearDataButton({
                   ) : (
                     " and any custom categories"
                   )}
-                  , plus every transfer. Your accounts and their starting
+                  , plus every transfer and debt. Your accounts and their starting
                   balances, default categories, and preferences are kept. This cannot be undone.
                 </p>
               </div>

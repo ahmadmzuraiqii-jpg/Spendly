@@ -49,6 +49,11 @@ export async function createDebtAction(
     return { errors: parsed.errors };
   }
 
+  const { accountId } = parsed.value;
+  if (accountId && !(await queries.accountExists(userId, accountId))) {
+    return { errors: { account_id: "Choose an account." } };
+  }
+
   try {
     const debtId = await queries.createDebt(userId, parsed.value);
     if (!debtId) {

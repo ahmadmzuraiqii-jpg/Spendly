@@ -86,7 +86,7 @@ export async function deleteAccountAction(
     if (errorCode(error) === "23503") {
       return {
         formError:
-          "This account still has transactions or transfers. Move or delete them first.",
+          "This account still has transactions, transfers, or debts. Move or delete them first.",
       };
     }
     logAccountError("delete", error);

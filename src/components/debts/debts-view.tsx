@@ -7,7 +7,13 @@ import {
   HandCoins,
   Scale,
 } from "lucide-react";
-import type { Currency, DebtDirection, DebtRow, DebtStatus } from "@/db/types";
+import type {
+  AccountRow,
+  Currency,
+  DebtDirection,
+  DebtRow,
+  DebtStatus,
+} from "@/db/types";
 import { formatMoney } from "@/lib/money";
 import { AddDebtForm } from "@/components/debts/add-debt-form";
 import { DebtRowItem } from "@/components/debts/debt-row";
@@ -27,11 +33,13 @@ type DirectionFilter = "all" | DebtDirection;
 
 export function DebtsView({
   debts,
+  accounts,
   currency,
   today,
   monthStartDay,
 }: {
   debts: DebtRow[];
+  accounts: AccountRow[];
   currency: Currency;
   today: string;
   monthStartDay: number;
@@ -177,12 +185,17 @@ export function DebtsView({
         <CardHeader>
           <CardTitle>Add debt</CardTitle>
           <CardDescription>
-            Record money someone owes you or money you owe someone. Debts do not
-            affect monthly income or expense totals.
+            Record money you lent or borrowed. It changes the account’s balance
+            now, and again when it is paid back. Monthly income and expense
+            totals stay the same.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <AddDebtForm currency={currency} />
+          <AddDebtForm
+            accounts={accounts}
+            currency={currency}
+            today={today}
+          />
         </CardContent>
       </Card>
 
@@ -284,7 +297,15 @@ export function DebtsView({
           ) : (
             <div className="divide-y divide-border">
               {filteredDebts.map((debt) => (
-                <DebtRowItem key={debt.id} debt={debt} currency={currency} />
+                <DebtRowItem
+                  key={debt.id}
+                  debt={debt}
+                  accountName={
+                    accounts.find((account) => account.id === debt.account_id)
+                      ?.name
+                  }
+                  currency={currency}
+                />
               ))}
             </div>
           )}

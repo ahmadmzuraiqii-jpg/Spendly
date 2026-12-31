@@ -24,9 +24,12 @@ import { cn } from "@/lib/utils";
 
 export function DebtRowItem({
   debt,
+  accountName,
   currency,
 }: {
   debt: DebtRow;
+  /** Missing when the debt doesn't change a balance. */
+  accountName?: string;
   currency: Currency;
 }) {
   const [settleState, settleAction, settling] = useActionState(
@@ -75,6 +78,7 @@ export function DebtRowItem({
             {debt.status === "settled" && debt.settled_at ? (
               <span>· Settled {formatTimestampDate(debt.settled_at)}</span>
             ) : null}
+            <span>· {accountName ?? "Not in any balance"}</span>
             {debt.note ? <span>· {debt.note}</span> : null}
           </div>
         </div>

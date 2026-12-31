@@ -57,9 +57,9 @@ export type AccountRow = {
   color: string;
   is_default: boolean;
   opening_balance_minor: number;
-  /** Opening balance plus every transaction and transfer. */
+  /** Opening balance plus every transaction, transfer, and debt. */
   balance_minor: number;
-  /** Transactions and transfers recorded on this account. */
+  /** Transactions, transfers, and debts recorded on this account. */
   entry_count: number;
 };
 
@@ -82,6 +82,8 @@ export type DebtRow = {
   amount_minor: number;
   note: string | null;
   transaction_id: string | null;
+  /** Null means the debt doesn't change a balance. */
+  account_id: string | null;
   status: DebtStatus;
   settled_at: string | null;
   created_at: string;

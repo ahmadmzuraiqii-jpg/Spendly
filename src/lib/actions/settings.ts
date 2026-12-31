@@ -80,8 +80,8 @@ export async function saveSettingsAction(
 }
 
 /**
- * Deletes every transaction, transfer, and custom (non-default) category after
- * the user confirmed the warning modal. The confirmation token must come
+ * Deletes every transaction, transfer, debt, and custom (non-default) category
+ * after the user confirmed the warning modal. The confirmation token must come
  * back with the form, so the delete only ever runs from that explicit
  * submit. Accounts, default categories, and the settings row are kept. The whole layout revalidates so all pages immediately reflect the
  * empty state.
@@ -103,6 +103,7 @@ export async function clearAllDataAction(
   if (
     result.transactionsDeleted === 0 &&
     result.transfersDeleted === 0 &&
+    result.debtsDeleted === 0 &&
     result.categoriesDeleted === 0
   ) {
     return { formError: "There was no data to clear." };
@@ -121,6 +122,11 @@ export async function clearAllDataAction(
       `${result.transfersDeleted} ${
         result.transfersDeleted === 1 ? "transfer" : "transfers"
       }`,
+    );
+  }
+  if (result.debtsDeleted > 0) {
+    parts.push(
+      `${result.debtsDeleted} ${result.debtsDeleted === 1 ? "debt" : "debts"}`,
     );
   }
   if (result.categoriesDeleted > 0) {

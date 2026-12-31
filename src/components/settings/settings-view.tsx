@@ -45,6 +45,7 @@ type SettingsViewProps = {
   monthStartDay: number;
   transactionCount: number;
   customCategoryCount: number;
+  debtCount: number;
 };
 
 /**
@@ -63,6 +64,7 @@ export function SettingsView({
   monthStartDay,
   transactionCount,
   customCategoryCount,
+  debtCount,
 }: SettingsViewProps) {
   const [state, setState] = useState<FormState>({});
   const [pending, startTransition] = useTransition();
@@ -110,7 +112,7 @@ export function SettingsView({
   // Live proof of the non-conversion rule: the same stored amount, restyled.
   const preview = formatMoney(100 * MINOR_UNITS_PER_MAJOR, currency);
   const hasNothingToClear =
-    transactionCount === 0 && customCategoryCount === 0;
+    transactionCount === 0 && customCategoryCount === 0 && debtCount === 0;
 
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
@@ -309,8 +311,8 @@ export function SettingsView({
                   Danger zone
                 </p>
                 <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                  Delete every transaction, transfer, and custom category. You
-                  will be asked to confirm first; accounts, default categories,
+                  Delete every transaction, transfer, debt, and custom category.
+                  You will be asked to confirm first; accounts, default categories,
                   and your preferences are kept.
                 </p>
               </div>

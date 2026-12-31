@@ -9,9 +9,11 @@ import { Button } from "@/components/ui/button";
 export function DeleteTransactionButton({
   id,
   description,
+  isExpense,
 }: {
   id: string;
   description: string;
+  isExpense: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
     deleteTransactionAction,
@@ -24,7 +26,11 @@ export function DeleteTransactionButton({
         action={formAction}
         onSubmit={(event) => {
           const confirmed = window.confirm(
-            `Delete "${description}"? This cannot be undone.`,
+            `Delete "${description}"?${
+              isExpense
+                ? " If someone still owes you for it, that debt is deleted too."
+                : ""
+            } This cannot be undone.`,
           );
           if (!confirmed) {
             event.preventDefault();

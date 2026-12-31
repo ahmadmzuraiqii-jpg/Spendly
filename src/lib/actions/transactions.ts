@@ -138,6 +138,7 @@ export async function createTransactionAction(
         personName: parsedDebt.value.personName,
         amountMinor: parsedDebt.value.amountMinor,
         note: parsed.value.description ?? parsed.value.merchant ?? null,
+        accountId: parsed.value.accountId,
         transactionId,
       });
     } catch (error) {

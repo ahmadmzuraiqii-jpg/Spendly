@@ -12,11 +12,13 @@ export default async function SettingsPage() {
     redirect("/login");
   }
 
-  const [settings, transactionCount, customCategoryCount] = await Promise.all([
-    queries.getSettings(userId),
-    queries.countTransactions(userId),
-    queries.countCustomCategories(userId),
-  ]);
+  const [settings, transactionCount, customCategoryCount, debtCount] =
+    await Promise.all([
+      queries.getSettings(userId),
+      queries.countTransactions(userId),
+      queries.countCustomCategories(userId),
+      queries.countDebts(userId),
+    ]);
 
   return (
     <div className="space-y-6">
@@ -31,6 +33,7 @@ export default async function SettingsPage() {
         monthStartDay={settings.month_start_day}
         transactionCount={transactionCount}
         customCategoryCount={customCategoryCount}
+        debtCount={debtCount}
       />
     </div>
   );

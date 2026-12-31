@@ -70,7 +70,7 @@ const TRANSACTION_COLUMNS =
 const TEMPLATE_COLUMNS =
   "id, name, amount_minor, type, category_id, account_id, description, merchant";
 const DEBT_COLUMNS =
-  "id, direction, person_name, amount_minor, note, transaction_id, status, settled_at, created_at";
+  "id, direction, person_name, amount_minor, note, transaction_id, account_id, status, settled_at, created_at";
 const SAVINGS_GOAL_COLUMNS =
   "id, name, target_amount_minor, current_amount_minor, color, created_at";
 
@@ -201,9 +201,17 @@ export async function updateSettings(
 export async function clearAllData(userId: string): Promise<{
   transactionsDeleted: number;
   transfersDeleted: number;
+  debtsDeleted: number;
   categoriesDeleted: number;
 }> {
   const supabase = await createClient();
+
+  // Before the transactions: deleting those also deletes their unpaid debts,
+  // which would leave them out of the count.
+  const { count: debtsDeleted, error: dError } = await supabase
+    .from("debts")
+    .delete({ count: "exact" })
+    .eq("user_id", userId);
 
   // Note: Transactions have a foreign key to categories (ON DELETE RESTRICT),
   // so we must delete transactions first.
@@ -223,13 +231,17 @@ export async function clearAllData(userId: string): Promise<{
     .eq("user_id", userId)
     .eq("is_default", false);
 
-  if (tError || fError || cError) {
-    console.error("Error clearing data", tError || fError || cError);
+  if (dError || tError || fError || cError) {
+    console.error(
+      "Error clearing data",
+      dError || tError || fError || cError,
+    );
   }
 
   return {
     transactionsDeleted: transactionsDeleted || 0,
     transfersDeleted: transfersDeleted || 0,
+    debtsDeleted: debtsDeleted || 0,
     categoriesDeleted: categoriesDeleted || 0,
   };
 }
@@ -927,6 +939,7 @@ function mapDebtRow(row: {
   amount_minor: number | string;
   note: string | null;
   transaction_id: string | null;
+  account_id: string | null;
   status: DebtStatus;
   settled_at: string | null;
   created_at: string;
@@ -938,6 +951,7 @@ function mapDebtRow(row: {
     amount_minor: Number(row.amount_minor),
     note: row.note ?? null,
     transaction_id: row.transaction_id ?? null,
+    account_id: row.account_id ?? null,
     status: row.status,
     settled_at: row.settled_at ?? null,
     created_at: row.created_at,
@@ -1004,6 +1018,7 @@ export async function createDebt(
     personName: string;
     amountMinor: number;
     note: string | null;
+    accountId: string | null;
     transactionId?: string | null;
   },
 ): Promise<string | null> {
@@ -1017,6 +1032,7 @@ export async function createDebt(
       amount_minor: input.amountMinor,
       note: input.note,
       transaction_id: input.transactionId ?? null,
+      account_id: input.accountId,
       status: "open",
     })
     .select("id")
@@ -1026,6 +1042,16 @@ export async function createDebt(
     throw error;
   }
   return data?.id ?? null;
+}
+
+export async function countDebts(userId: string): Promise<number> {
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .from("debts")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId);
+
+  return error ? 0 : (count ?? 0);
 }
 
 export async function settleDebt(userId: string, id: string): Promise<boolean> {

@@ -191,6 +191,7 @@ export function TransactionList({
                       <DeleteTransactionButton
                         id={transaction.id}
                         description={title}
+                        isExpense={transaction.type === "expense"}
                       />
                     </div>
                   </td>
@@ -250,6 +251,7 @@ export function TransactionList({
                   <DeleteTransactionButton
                     id={transaction.id}
                     description={title}
+                    isExpense={transaction.type === "expense"}
                   />
                 </div>
               </div>

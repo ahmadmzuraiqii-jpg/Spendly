@@ -1,14 +1,23 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useState,
+  type FormEvent,
+} from "react";
 import { ArrowDownLeft, ArrowUpRight, LoaderCircle } from "lucide-react";
 import { createDebtAction } from "@/lib/actions/debts";
-import type { Currency, DebtDirection } from "@/db/types";
+import type { AccountRow, Currency, DebtDirection } from "@/db/types";
 import { emptyFormState, type FormState } from "@/lib/form-types";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { useActiveView } from "@/components/view/view-provider";
+import { NO_ACCOUNT } from "@/lib/validation";
+import { ALL_ACCOUNTS } from "@/lib/view";
 import { cn } from "@/lib/utils";
 
 function FieldError({ message }: { message?: string }) {
@@ -20,7 +29,22 @@ function FieldError({ message }: { message?: string }) {
   );
 }
 
-export function AddDebtForm({ currency }: { currency: Currency }) {
+export function AddDebtForm({
+  accounts,
+  currency,
+  today,
+}: {
+  accounts: AccountRow[];
+  currency: Currency;
+  today: string;
+}) {
+  // A new debt goes to the account being viewed, or else the first one.
+  const { accountId: viewedAccount } = useActiveView(accounts, today);
+  const [accountId, setAccountId] = useState(
+    viewedAccount === ALL_ACCOUNTS
+      ? (accounts[0]?.id ?? NO_ACCOUNT)
+      : viewedAccount,
+  );
   const [direction, setDirection] = useState<DebtDirection>("owed_to_me");
   const [personName, setPersonName] = useState("");
   const [amount, setAmount] = useState("");
@@ -39,8 +63,16 @@ export function AddDebtForm({ currency }: { currency: Currency }) {
     setNote("");
   }
 
+  // Submitted by hand rather than through `action`: React resets such a form
+  // after saving, which would snap the account picker back to its first value.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => formAction(formData));
+  }
+
   return (
-    <form action={formAction} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <input type="hidden" name="direction" value={direction} />
 
       {state.formError ? <Alert variant="error">{state.formError}</Alert> : null}
@@ -130,6 +162,36 @@ export function AddDebtForm({ currency }: { currency: Currency }) {
           </div>
           <FieldError message={state.errors?.amount} />
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="debt-account">
+          {direction === "owed_to_me" ? "Lent from" : "Borrowed into"}
+        </Label>
+        <Select
+          id="debt-account"
+          name="account_id"
+          value={accountId}
+          aria-invalid={Boolean(state.errors?.account_id)}
+          onChange={(event) => setAccountId(event.target.value)}
+        >
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
+          <option value={NO_ACCOUNT}>Don’t change any balance</option>
+        </Select>
+        <FieldError message={state.errors?.account_id} />
+        {!state.errors?.account_id ? (
+          <p className="text-xs text-muted-foreground">
+            {accountId === NO_ACCOUNT
+              ? "For a debt where no money moved in or out of your accounts."
+              : direction === "owed_to_me"
+                ? "Taken out of this account now, and put back when you’re paid back."
+                : "Added to this account now, and taken out when you pay it back."}
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-2">

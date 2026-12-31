@@ -13,20 +13,22 @@ export default async function DebtsPage() {
     redirect("/login");
   }
 
-  const [debts, settings] = await Promise.all([
+  const [debts, settings, accounts] = await Promise.all([
     queries.listDebts(userId),
     queries.getSettings(userId),
+    queries.listAccounts(userId),
   ]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Debts"
-        description="Track money people owe you and money you owe others, kept separate from your monthly income and expenses."
+        description="Track money people owe you and money you owe others. Debts change your account balance, but not your monthly income and expenses."
       />
 
       <DebtsView
         debts={debts}
+        accounts={accounts}
         currency={settings.currency}
         today={todayLocalDateString()}
         monthStartDay={settings.month_start_day}

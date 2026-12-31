@@ -362,8 +362,13 @@ export type DebtFormValue = {
   direction: DebtDirection;
   personName: string;
   amountMinor: number;
+  /** Null when the debt shouldn't change a balance. */
+  accountId: string | null;
   note: string | null;
 };
+
+/** The debt form's choice for a debt that doesn't change a balance. */
+export const NO_ACCOUNT = "none";
 
 export type LinkedDebtFormValue = {
   personName: string;
@@ -412,6 +417,11 @@ export function parseDebtForm(formData: FormData): ParseResult<DebtFormValue> {
     errors.amount = amount.message;
   }
 
+  const accountId = readString(formData, "account_id").trim();
+  if (accountId !== NO_ACCOUNT && !isValidUuid(accountId)) {
+    errors.account_id = "Choose an account.";
+  }
+
   const noteRaw = readString(formData, "note").trim();
   let note: string | null = null;
   if (noteRaw.length > 0) {
@@ -432,6 +442,7 @@ export function parseDebtForm(formData: FormData): ParseResult<DebtFormValue> {
       direction: isDebtDirection(direction) ? direction : "owed_to_me",
       personName,
       amountMinor: amount.ok ? amount.minor : 0,
+      accountId: accountId === NO_ACCOUNT ? null : accountId,
       note,
     },
   };
